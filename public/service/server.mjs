@@ -13,6 +13,17 @@ const project = fileURLToPath(new URL('../../', import.meta.url));
 // Secrets are read only by the server. Neither .env nor runtime data is served.
 try { process.loadEnvFile(path.join(project, '.env')); } catch {}
 const port = Number(process.env.PORT || 3000);
+const host = '0.0.0.0';
+// Render supplies its public HTTPS URL. APP_ORIGIN also permits a custom domain.
+const publicOrigins = [process.env.RENDER_EXTERNAL_URL, process.env.APP_ORIGIN].filter(Boolean).map(value => {
+  const url = new URL(value);
+  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Public app URLs must use HTTP or HTTPS.');
+  return url.origin;
+});
+const allowedOrigins = new Set([`http://localhost:${port}`, `http://127.0.0.1:${port}`, ...publicOrigins]);
+const allowedHosts = new Set([...allowedOrigins].map(origin => new URL(origin).host));
+const secureHosts = new Set(publicOrigins.filter(origin => origin.startsWith('https://')).map(origin => new URL(origin).host));
+const cookieSecurity = req => req.socket.encrypted || secureHosts.has(req.headers.host) ? '; Secure' : '';
 const runtime = process.env.SAFESERVICE_DATA_DIR || path.join(project, 'test', '.runtime');
 await mkdir(runtime, { recursive: true });
 const store = createStore(path.join(runtime, 'community.sqlite'));
@@ -25,7 +36,7 @@ async function body(req) {
 }
 function session(req, res) {
   let token = req.headers.cookie?.match(/(?:^|;\s*)ss_session=([a-f0-9]{64})(?:;|$)/)?.[1];
-  if (!token) { token = randomBytes(32).toString('hex'); res.setHeader('Set-Cookie', `ss_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000`); }
+  if (!token) { token = randomBytes(32).toString('hex'); res.setHeader('Set-Cookie', `ss_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000${cookieSecurity(req)}`); }
   return sessionHash(token);
 }
 function limited(key, maximum = 100) {
@@ -76,10 +87,15 @@ export const server = http.createServer(async (req, res) => {
   res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://tile.openstreetmap.org data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
   let url;
   try {
-    if (![`localhost:${port}`, `127.0.0.1:${port}`].includes(req.headers.host)) return send(res, 403, { error: 'Use the local app address.' });
+    // Health probes do not need a browser session or a public-domain Host header.
+    if (req.url === '/healthz' && ['GET', 'HEAD'].includes(req.method)) {
+      store.db.prepare('SELECT 1').get();
+      return send(res, 200, { status: 'ok' });
+    }
+    if (!allowedHosts.has(req.headers.host)) return send(res, 403, { error: 'Use the configured app address.' });
     url = new URL(req.url, `http://localhost:${port}`);
     if (url.pathname.startsWith('/api/')) {
-      if (req.headers['sec-fetch-site'] === 'cross-site' || (req.headers.origin && req.headers.origin !== `http://${req.headers.host}`)) return send(res, 403, { error: 'Use this app to make requests.' });
+      if (req.headers['sec-fetch-site'] === 'cross-site' || (req.headers.origin && (!allowedOrigins.has(req.headers.origin) || new URL(req.headers.origin).host !== req.headers.host))) return send(res, 403, { error: 'Use this app to make requests.' });
       if (limited(req.socket.remoteAddress)) return send(res, 429, { error: 'Too many requests. Please wait a minute.' });
       if (url.pathname === '/api/status' && req.method === 'GET') { session(req, res); return send(res, 200, { version: 2, aiConfigured: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_MODEL), moderation: 'Local moderator review required', backgroundUpdates: false }); }
       if (url.pathname === '/api/locations' && req.method === 'GET') {
@@ -96,7 +112,7 @@ export const server = http.createServer(async (req, res) => {
       if (url.pathname === '/api/privacy' && req.method === 'DELETE') {
         const owner = session(req, res); store.erase(owner);
         for (const [key] of bundles) if (key.startsWith(owner + ':')) bundles.delete(key);
-        res.setHeader('Set-Cookie', 'ss_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
+        res.setHeader('Set-Cookie', `ss_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${cookieSecurity(req)}`);
         return send(res, 200, { deleted: true });
       }
       const reportMatch = url.pathname.match(/^\/api\/reports\/([a-f0-9-]{36})(\/flag)?$/);
@@ -150,5 +166,5 @@ export const server = http.createServer(async (req, res) => {
   } catch (error) { if (!res.headersSent) send(res, error.status || 400, { error: error.status ? error.message : 'The request could not be completed. Please try again.' }); else res.end(); }
 });
 server.requestTimeout = 90000;
-server.listen(port, '127.0.0.1', () => console.log(`SafeService SI v2 is ready at http://localhost:${port}`));
+server.listen(port, host, () => console.log(`SafeService SI v2 is ready at http://${host}:${server.address().port}`));
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => server.close(() => { store.close(); process.exit(0); }));

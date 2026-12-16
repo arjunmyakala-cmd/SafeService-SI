@@ -14,9 +14,21 @@ npm.cmd start
 
 Open **http://localhost:3000** on the same computer. Alternatively, double-click `public/run-app.cmd`. To use another port: `$env:PORT='3002'; npm.cmd start`. Stop an existing instance before launching a second server on the same port.
 
-The server deliberately binds to `127.0.0.1`. The UI supports mobile screens, but localhost is not a shareable phone link. Testing from a physical phone requires a separately secured deployment or controlled development tunnel; this prototype is not publicly deployed.
+The server binds to `0.0.0.0` on `PORT` (default `3000`). Open localhost for local development; localhost is not a shareable phone link. Allowed public addresses come from `RENDER_EXTERNAL_URL` and optional `APP_ORIGIN`.
 
 `npm.cmd run dev` watches server files. Refresh the browser after frontend changes. Node 22 prints an experimental warning for its built-in SQLite module; that warning does not indicate a failed startup.
+
+## Render deployment
+
+- Use the repository's project root (the directory containing `package.json`), not `public`, as the service root. The provider adapters also need the JavaScript files in the project root.
+- Start command: `npm start`. Use Node.js 22.13 or newer for the built-in SQLite API.
+- Render supplies `PORT` and `RENDER_EXTERNAL_URL`. The listener logs its actual bind address and port, for example `http://0.0.0.0:10000`; browse the public Render URL rather than that bind address.
+- Health-check path: `/healthz`. It checks the local SQLite connection without allocating a session or consuming API rate limits.
+- For a custom domain, set `APP_ORIGIN=https://your-domain.example`. Render's own public URL remains supported. HTTPS hosts receive Secure session cookies; local HTTP development still works.
+- Store API credentials in Render's environment settings, not in frontend files.
+- SQLite requires a persistent disk to retain reports across deploys/restarts. Mount a disk (for example `/var/data`) and set `SAFESERVICE_DATA_DIR=/var/data/safeservice`. Without persistent storage, local database changes are ephemeral. See [Render persistent disks](https://render.com/docs/disks).
+
+Existing limits to consider for public traffic: rate limits currently use the connection's socket IP, so visitors behind a reverse proxy can share a quota. Brief bundles, provider caches, and limits are in process memory and are not shared across multiple instances. Those behaviors are unchanged by the port-binding fix.
 
 ## Stack and architecture
 

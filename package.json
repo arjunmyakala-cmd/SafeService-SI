@@ -1,0 +1,17 @@
+{
+  "name": "safeservice-si",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node public/service/server.mjs",
+    "dev": "node --watch public/service/server.mjs",
+    "check": "node public/service/check.mjs",
+    "test": "node --test test/*.test.js test/community*.test.mjs",
+    "legacy-start": "node --env-file-if-exists=.env server.js",
+    "test:community": "node --test test/community*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

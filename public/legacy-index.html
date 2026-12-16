@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf9f6">
+  <meta name="description" content="Water pollution, air pollution, and recent crime in the United States. See the latest available data and explore historical averages.">
+  <title>SafeService SI — Water, air &amp; crime</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='12' fill='%23ec633d'/%3E%3Cpath d='M20 8 30 12v9c0 6-10 12-10 12S10 27 10 21v-9Z' fill='none' stroke='white' stroke-width='2.5'/%3E%3Cpath d='m15 20 4 4 7-8' fill='none' stroke='white' stroke-width='2.5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="desktop.js"></script>
+</head>
+<body>
+  <svg class="icon-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Z"/><path d="m8 12 3 3 5-6"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5Z"/><path d="m20 2 .6 1.4L22 4l-1.4.6L20 6l-.6-1.4L18 4l1.4-.6Z"/></symbol>
+    <symbol id="home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-8h6v8"/></symbol>
+    <symbol id="bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4Z"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m16 8-3 5-5 3 3-5Z"/></symbol>
+    <symbol id="water" viewBox="0 0 24 24"><path d="M12 2S5 10 5 14a7 7 0 0 0 14 0c0-4-7-12-7-12Z"/><path d="M8 15a4 4 0 0 0 4 4"/></symbol>
+    <symbol id="air" viewBox="0 0 24 24"><path d="M3 8h12a3 3 0 1 0-3-3M2 12h17a3 3 0 1 1-3 3M4 16h5a3 3 0 1 1-3 3"/></symbol>
+  </defs></svg>
+  <section id="desktop-only" class="desktop-only" hidden aria-labelledby="desktop-only-title">
+    <div class="desktop-only-card"><span class="brand desktop-only-brand"><span class="brand-icon"><svg class="icon" aria-hidden="true"><use href="#shield"/></svg></span><span>SafeService <b>SI</b></span></span>
+      <svg class="computer-illustration" viewBox="0 0 120 100" fill="none" aria-hidden="true"><rect x="12" y="10" width="96" height="64" rx="7" fill="#eef1e6" stroke="#82977a" stroke-width="2"/><path d="M14 61h92M60 74v15m-20 2h40" stroke="#82977a" stroke-width="2" stroke-linecap="round"/><path d="m49 35 8 8 16-18" stroke="#e96b44" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div class="eyebrow">BUILT FOR YOUR COMPUTER</div><h1 id="desktop-only-title">See you on desktop.</h1><p>SafeService SI is available on desktop and laptop computers only.</p><p class="desktop-only-detail">Open this website on your computer to explore water pollution, air pollution, and reported crime.</p>
+    </div>
+  </section>
+  <noscript><p class="javascript-notice">Open SafeService SI on a desktop or laptop computer with JavaScript enabled.</p></noscript>
+  <div id="desktop-app" hidden>
+  <header class="header">
+    <a class="brand" href="/" aria-label="SafeService SI home"><span class="brand-icon"><svg class="icon"><use href="#shield"/></svg></span><span>SafeService <b>SI</b></span></a>
+    <nav aria-label="Main navigation"><a class="nav-link active" href="#explore">Explore</a><button class="nav-link" id="saved-button">Saved areas <span id="saved-count" hidden>0</span></button><button class="nav-link" id="how-button">How it works <span class="tiny-arrow">↗</span></button></nav>
+    <button class="ai-status" id="ai-button"><span class="status-dot"></span><span>Trusted sources. Clear context.</span><svg class="icon"><use href="#spark"/></svg></button>
+  </header>
+  <main id="explore">
+    <section id="area-dashboard" class="area-dashboard" aria-label="Area conditions" tabindex="-1" hidden></section>
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="eyebrow"><span></span> WATER. AIR. CRIME. ALL 50 STATES.</div>
+      <h1 id="hero-title">Your area.<br>A <span class="accent-word">clearer picture.<svg viewBox="0 0 390 18" preserveAspectRatio="none" aria-hidden="true"><path d="M3 12Q180-4 385 8M15 17Q190 4 370 13"/></svg></span></h1>
+      <p>Water pollution. Air pollution. Recent crime.<br class="desktop-break"> See recent reports, or check the average over time.</p>
+      <div class="hero-doodle" aria-hidden="true"><svg viewBox="0 0 130 90"><path d="M10 20q50-15 45 30t55-10m-14 1 16-4-2 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="4 5"/></svg><span>know your area,<br>know your sources</span></div>
+    </section>
+    <section class="choices" aria-label="What would you like to explore?">
+      <article class="choice-card move-card">
+        <div class="card-visual map-visual" aria-hidden="true">
+          <svg class="map-art" viewBox="0 0 580 250" fill="none">
+            <defs><pattern id="map-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0v24" stroke="#becdc4" stroke-width=".4"/></pattern><filter id="map-shadow" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#284e3b" flood-opacity=".12"/></filter></defs>
+            <rect width="580" height="250" fill="url(#map-grid)"/>
+            <g transform="translate(78 -57) rotate(-17 220 165)">
+              <rect x="5" y="18" width="120" height="60" rx="10" fill="#cbd9cd"/><rect x="145" y="18" width="90" height="60" rx="10" fill="#d1ded3"/><rect x="255" y="18" width="125" height="60" rx="10" fill="#c4d4c7"/>
+              <rect x="5" y="98" width="65" height="105" rx="10" fill="#cedcd0"/><rect x="90" y="98" width="145" height="105" rx="12" fill="#b5cdb8"/><rect x="255" y="98" width="125" height="105" rx="10" fill="#cedbd0"/>
+              <rect x="5" y="223" width="120" height="93" rx="10" fill="#cbd9cd"/><rect x="145" y="223" width="90" height="93" rx="10" fill="#d5e0d5"/><rect x="255" y="223" width="125" height="93" rx="10" fill="#c2d3c4"/>
+              <path d="M-30 88h440M-30 213h440M135-30v380M245-30v380M80 88v125" stroke="#f8faf4" stroke-width="13"/>
+              <path d="M-30 88h165v125h110v103" stroke="#5d8a71" stroke-width="3" stroke-dasharray="5 7"/>
+              <g fill="#94b69c"><circle cx="112" cy="131" r="10"/><circle cx="136" cy="151" r="13"/><circle cx="192" cy="172" r="10"/><circle cx="208" cy="122" r="12"/></g>
+              <g fill="#a9bcae"><rect x="270" y="113" width="34" height="28" rx="3"/><rect x="319" y="113" width="45" height="28" rx="3"/><rect x="270" y="156" width="34" height="32" rx="3"/><rect x="319" y="156" width="45" height="32" rx="3"/></g>
+            </g>
+            <ellipse cx="294" cy="177" rx="23" ry="7" fill="#486f53" opacity=".18"/>
+            <g filter="url(#map-shadow)"><path d="M294 180s-35-30-35-57a35 35 0 1 1 70 0c0 27-35 57-35 57Z" fill="#ec6843"/><circle cx="294" cy="122" r="13" fill="#fffaf1"/></g>
+          </svg>
+          <span class="floating-label map-label"><svg class="icon"><use href="#compass"/></svg>Check before you move</span>
+          <span class="map-compass">N <svg viewBox="0 0 20 26"><path d="m10 2 7 21-7-5-7 5Z" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></span>
+          <span class="visual-number">01 / NEW BEGINNINGS</span>
+        </div>
+        <div class="card-body"><span class="card-kicker"><svg class="icon"><use href="#compass"/></svg> LOOKING FOR YOUR NEXT CHAPTER?</span><h2>I’m moving somewhere new.</h2><p>Check pollution and reported crime before choosing<br class="wide-break"> your next neighborhood in the United States.</p><div class="feature-tags"><span>Water pollution</span><i>·</i><span>Air pollution</span><i>·</i><span>Crime</span></div><button class="cta cta-orange" data-mode="move">Explore a new area <svg class="icon"><use href="#arrow"/></svg></button></div>
+      </article>
+      <article class="choice-card home-card">
+        <div class="card-visual home-visual" aria-hidden="true">
+          <svg class="home-art" viewBox="0 0 580 250" fill="none">
+            <defs><pattern id="home-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0v24" stroke="#dfcdb3" stroke-width=".4"/></pattern></defs>
+            <rect width="580" height="250" fill="url(#home-grid)"/><circle cx="337" cy="102" r="70" fill="#f3d8b3"/><circle cx="416" cy="55" r="20" fill="#e9b77b" opacity=".55"/>
+            <path d="M70 211h445" stroke="#d5c8b4" stroke-width="2"/>
+            <g opacity=".68"><path d="m94 149 44-33 44 33" fill="#bbbfac"/><path d="M103 147h71v63h-71Z" fill="#d6d5c5"/><path d="M116 164h14v18h-14m17 28v-28h17v28m5-46h12v18h-12" fill="#aeb7a4"/><path d="m376 130 40-27 40 27" fill="#c6b59e"/><path d="M384 129h65v81h-65Z" fill="#ddd0b9"/><path d="M396 144h14v18h-14m18 48v-29h17v29m-2-66h12v18h-12" fill="#c1ac8f"/></g>
+            <path d="M209 113h132v98H209Z" fill="#f9f5e9" stroke="#d7c5ac" stroke-width="1.5"/><path d="m191 115 83-66 86 66Z" fill="#9c6551"/><path d="m205 115 69-53 70 53" stroke="#bb8066" stroke-width="4"/>
+            <path d="M310 75V51h16v37" fill="#9c6551"/><path d="M305 51h25" stroke="#805342" stroke-width="5"/>
+            <rect x="224" y="131" width="27" height="30" rx="2" fill="#adc4bf"/><path d="M238 131v30m-14-15h27" stroke="#fffaf2" stroke-width="3"/>
+            <rect x="299" y="131" width="27" height="30" rx="2" fill="#adc4bf"/><path d="M313 131v30m-14-15h27" stroke="#fffaf2" stroke-width="3"/>
+            <path d="M264 211v-48a12 12 0 0 1 24 0v48" fill="#6e8b73"/><circle cx="282" cy="185" r="2" fill="#efe3c7"/><path d="M257 212h38m-42 5h46" stroke="#d7c7af" stroke-width="3"/>
+            <path d="M198 211v-56m-10 56v-44m10 13h-10m21 11h-11m143 20v-56m10 56v-44m-10 13h10m-21 11h11" stroke="#f8f4e7" stroke-width="5"/>
+            <path d="M157 211v-59m228 59v-46" stroke="#8d9771" stroke-width="5"/>
+            <g fill="#8eaa84"><circle cx="158" cy="136" r="22"/><circle cx="146" cy="153" r="17"/><circle cx="172" cy="154" r="19"/></g><g fill="#9fb28a"><circle cx="387" cy="152" r="19"/><circle cx="375" cy="167" r="14"/><circle cx="397" cy="167" r="16"/></g>
+            <path d="M243 211q-7 14-25 22h98q-24-8-29-22" fill="#e0d7c3"/>
+            <g fill="#728965"><ellipse cx="214" cy="204" rx="15" ry="8"/><ellipse cx="327" cy="204" rx="17" ry="8"/></g>
+            <path d="M490 109q6-7 12 0m-41-25q6-7 12 0" stroke="#ad9e82" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span class="floating-label home-label"><span class="little-green-dot"></span>Water · Air · Crime</span>
+          <span class="heart-bubble">♡</span><span class="visual-number">02 / FAMILIAR PLACES, FRESH EYES</span>
+        </div>
+        <div class="card-body"><span class="card-kicker"><svg class="icon"><use href="#home"/></svg> ALREADY PUT DOWN ROOTS?</span><h2>I want to know my area better.</h2><p>Follow pollution and reported crime around home.<br class="wide-break"> Compare the latest data with longer-term averages.</p><div class="feature-tags"><span>Water pollution</span><i>·</i><span>Air pollution</span><i>·</i><span>Crime</span></div><button class="cta cta-dark" data-mode="home">Check my area <svg class="icon"><use href="#arrow"/></svg></button></div>
+      </article>
+    </section>
+    <section class="confidence-strip" aria-label="Three areas of focus"><div class="confidence-intro"><span class="mini-shield"><svg class="icon"><use href="#shield"/></svg></span><div>Three things that matter.<br><strong>One place to check.</strong></div></div><button class="confidence-item category-shortcut" data-category="water"><svg class="icon"><use href="#water"/></svg><div><strong>Water pollution ↗</strong><span>Drinking, rivers, lakes, or beaches.</span></div></button><button class="confidence-item category-shortcut" data-category="air"><svg class="icon"><use href="#air"/></svg><div><strong>Air pollution ↗</strong><span>Air reports and past averages.</span></div></button><button class="confidence-item category-shortcut" data-category="crime"><svg class="icon"><use href="#shield"/></svg><div><strong>Reported crime ↗</strong><span>Police reports, with dates.</span></div></button></section>
+    <section class="how-section" id="how-it-works" hidden><div class="eyebrow">THREE EASY STEPS</div><h2>Check your area.</h2><div class="steps"><div><span>01</span><h3>Choose your area</h3><p>Enter a U.S. city or ZIP code. Pick the right place from the list.</p></div><div><span>02</span><h3>Read the latest reports</h3><p>Check water, air, and police reports. For water, choose drinking water, rivers, lakes, or beaches.</p></div><div><span>03</span><h3>See the average</h3><p>Choose Averages to see the usual level over 7, 30, or 90 days when we have enough reports.</p></div></div></section>
+    <div class="closing-note"><span class="sun-icon">✳</span>Know the conditions. <span>See the source behind every result.</span></div>
+  </main>
+  <footer><span>© <span id="year">2026</span> SafeService SI</span><span>Water, air &amp; crime. United States.</span><button id="about-button">Sources &amp; coverage <span>↗</span></button></footer>
+  <dialog id="area-dialog" class="dialog"><button class="close-button" aria-label="Close"><svg class="icon"><use href="#close"/></svg></button><div id="area-content"></div></dialog>
+  <dialog id="water-dialog" class="dialog"><button class="close-button" aria-label="Close"><svg class="icon"><use href="#close"/></svg></button><div id="water-content"></div></dialog>
+  <dialog id="averages-dialog" class="dialog averages-dialog"><button class="close-button" aria-label="Close"><svg class="icon"><use href="#close"/></svg></button><div id="averages-content"></div></dialog>
+  <dialog id="info-dialog" class="dialog"><button class="close-button" aria-label="Close"><svg class="icon"><use href="#close"/></svg></button><div id="info-content"></div></dialog>
+  <div class="toast" id="toast" role="status"></div>
+  </div>
+</body>
+</html>

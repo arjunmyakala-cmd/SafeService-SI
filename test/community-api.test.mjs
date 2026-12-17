@@ -64,6 +64,14 @@ test('mobile API access works and cross-origin writes are rejected', async () =>
   const response = await request('/api/status', null, { headers: { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' } }); assert.equal(response.status, 200); assert.equal((await response.json()).version, 2);
   assert.equal((await request('/api/air', { location }, { headers: { Origin: 'https://untrusted.example' } })).status, 403);
 });
+test('map air API returns dated model estimates for a bounded selection of real city IDs', async () => {
+  assert.equal((await request('/api/map-air', { state: 'Not a state' })).status, 400);
+  const response = await request('/api/map-air', { state: 'Pennsylvania' });
+  assert.equal(response.status, 200); const data = await response.json();
+  assert.equal(data.state, 'Pennsylvania'); assert.equal(data.items.length, 12);
+  assert.ok(data.items.every(item => typeof item.cityId === 'string' && item.current.aqi === 37 && Number.isFinite(Date.parse(item.current.time))));
+  assert.match(data.note, /not street observations or state-wide averages/);
+});
 test('search, all four data groups, grounded brief and consent validation work together', async () => {
   assert.equal((await request('/api/locations?q=a')).status, 400); const matches = await (await request('/api/locations?q=Philadelphia')).json(); assert.equal(matches.locations[0].state, 'Pennsylvania');
   const values = await Promise.all(['community', 'air', 'places', 'news'].map(async kind => { const response = await request('/api/' + kind, { location }); assert.equal(response.status, 200); return response.json(); }));

@@ -30,7 +30,7 @@ try {
   check(await evaluate("document.title.includes('SafeService SI') && !document.querySelector('#welcome').hidden"), 'Welcoming home screen is visible');
   check(await evaluate('document.documentElement.scrollWidth<=innerWidth'), 'Desktop home has no overflow');
   check(tiles.length === 0, 'No map tiles requested before consent');
-  check(await evaluate("document.querySelectorAll('#us-state-map .us-state').length===51 && !!document.querySelector('[data-state=Alaska]') && !!document.querySelector('[data-state=Hawaii]') && document.querySelector('#us-state-picker').options.length===52"), 'Opening screen includes all 50 states and D.C., with Alaska and Hawaii');
+  check(await evaluate("document.querySelectorAll('#us-state-map .us-state').length===51 && document.querySelectorAll('#us-state-map .us-state-label').length===51 && !!document.querySelector('[data-state=Alaska]') && !!document.querySelector('[data-state=Hawaii]') && document.querySelector('#us-state-picker').options.length===52"), 'Title map retains all 50 states and D.C. and displays every abbreviation');
   check(locationQueries.length===0, 'Offline national map does not trigger a location search');
   await screenshot('home-desktop');
   await evaluate("document.querySelector('[data-state=California]').dispatchEvent(new MouseEvent('click',{bubbles:true}));true");
@@ -40,6 +40,35 @@ try {
   check(locationQueries.at(-1)==='Albany, New York', 'Keyboard selection adds the state to the submitted city search');
   check(await evaluate("document.querySelectorAll('[data-result]').length===1 && document.querySelector('[data-result]').textContent.includes('New York') && !document.querySelector('[data-result]').textContent.includes('Pennsylvania')"), 'State filter excludes results from other states');
   await evaluate("document.querySelector('#clear-state-filter').click();true");
+  await evaluate("document.querySelector('#open-map-explorer').click();true");
+  check(await evaluate("!document.querySelector('#explore-section').hidden && document.querySelector('.landing-layout').hidden && document.querySelectorAll('#geo-state-map .us-state-label').length===51"), 'Separate map explorer opens without replacing the title map');
+  const nationalWidth = await evaluate("Number(document.querySelector('#geo-state-map').getAttribute('viewBox').split(' ')[2])");
+  await evaluate("document.querySelector('#geo-state-map .us-state[data-state=Pennsylvania]').dispatchEvent(new MouseEvent('click',{bubbles:true}));true");
+  check(await evaluate(`document.querySelector('#geo-state-picker').value==='Pennsylvania' && Number(document.querySelector('#geo-state-map').getAttribute('viewBox').split(' ')[2])<${nationalWidth} && document.querySelectorAll('#geo-city-list [data-city-id]').length>0`), 'Selecting a state zooms to its outline and displays real cities');
+  await evaluate("document.querySelector('[data-map-layer=air]').click();true");
+  await until("document.querySelector('#geo-data-status').textContent.includes('city-point estimates')");
+  check(await evaluate("document.querySelector('#geo-map-key').textContent.includes('U.S. AQI') && document.querySelector('#geo-state-map .geo-aqi-good')!==null && document.querySelector('#geo-map-key').textContent.includes('No current estimate')"), 'Air layer uses API estimates and a key with explicit missing-data status');
+  await evaluate("document.querySelector('#geo-city-search').value='Philadelphia';document.querySelector('#geo-city-search').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#geo-city-list [data-city-id]').click();true");
+  await until("document.querySelectorAll('#geo-city-summary .brief-entry').length>=6 && !document.querySelector('#refresh').disabled");
+  check(await evaluate("!document.querySelector('#explore-section').hidden && document.querySelector('#geo-city-summary h2').textContent==='Philadelphia' && document.querySelector('#geo-city-summary').textContent.includes('Source date')"), 'City click opens a full source-linked community summary inside the map section');
+  await evaluate("document.querySelector('[data-map-layer=water]').click();true");
+  check(await evaluate("document.querySelector('#geo-map-key').textContent.includes('Water information') && document.querySelector('#geo-data-status').textContent.includes('do not rate tap-water safety') && !!document.querySelector('#geo-state-map .geo-report')"), 'Water key distinguishes published information, warnings, and unknown status');
+  await evaluate("document.querySelector('[data-map-layer=school]').click();true");
+  check(await evaluate("document.querySelectorAll('#geo-state-map .geo-facility-marker.geo-school').length===1"), 'School layer displays the selected city’s directory locations');
+  await evaluate("document.querySelector('#geo-state-map .geo-facility-marker').dispatchEvent(new MouseEvent('click',{bubbles:true}));true");
+  check(await evaluate("document.querySelector('.geo-place-info').textContent.includes('Example Elementary') && !!document.querySelector('.geo-place-info a')"), 'Facility marker opens dated source information');
+  await evaluate("document.querySelector('[data-map-layer=hospital]').click();true");
+  check(await evaluate("document.querySelectorAll('#geo-state-map .geo-facility-marker.geo-hospital').length===1"), 'Hospital layer displays the selected city’s directory locations');
+  await screenshot('explorer-desktop');
+  for (const width of [320, 390, 768]) {
+    await send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: true });
+    check(await evaluate('document.documentElement.scrollWidth<=innerWidth'), `State explorer and city summary fit ${width}px screen`);
+    if (width===390) await screenshot('explorer-mobile');
+  }
+  await evaluate("document.querySelector('#geo-open-dashboard').click();true");
+  check(await evaluate("!document.querySelector('#dashboard').hidden && !document.querySelector('#brief').hidden && document.querySelector('#explore-section').hidden"), 'Full dashboard opens for the selected map city');
+  await evaluate("document.querySelector('.brand').click();true"); await until("!document.querySelector('#welcome').hidden");
+  await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1050, deviceScaleFactor: 1, mobile: false });
   check(await evaluate("document.querySelector('#us-state-picker').value==='' && document.querySelector('#state-filter').hidden && document.querySelectorAll('.us-state[aria-pressed=true]').length===0"), 'State selection can be cleared');
   await evaluate("document.querySelector('#us-state-picker').value='Hawaii';document.querySelector('#us-state-picker').dispatchEvent(new Event('change',{bubbles:true}));true");
   check(await evaluate("document.querySelector('[data-state=Hawaii]').getAttribute('aria-pressed')==='true' && document.querySelector('#state-filter-label').textContent==='Hawaii'"), 'State dropdown provides a phone-friendly alternative to small map shapes');
@@ -47,13 +76,13 @@ try {
   await evaluate("document.querySelector('#location-input').value='Philadelphia';document.querySelector('#search-form').requestSubmit();true");
   await until("!!document.querySelector('[data-result]')");
   await evaluate("document.querySelector('[data-result]').click();true");
-  await until("!document.querySelector('#refresh').disabled && document.querySelectorAll('.brief-fact').length>=6");
+  await until("!document.querySelector('#refresh').disabled && document.querySelectorAll('#brief-content .brief-fact').length>=6");
   check(await evaluate("document.querySelector('#community-name').textContent==='Philadelphia'"), 'Search selection opens community dashboard');
   check(await evaluate("document.querySelector('#safety-content').textContent.includes('police reports') && document.querySelector('#air-content').textContent.includes('37')"), 'Official counts and air estimates render');
   check(await evaluate("document.querySelectorAll('#schools-content .list-item').length===5 && document.querySelectorAll('#healthcare-content .list-item').length===1"), 'Schools and hospitals show test provider listings');
   check(await evaluate("!document.querySelector('#brief').hidden && !document.querySelector('#topic-picker').hidden && [...document.querySelectorAll('[data-section]')].filter(s=>!s.hidden).every(s=>s.id==='brief')"), 'Overview shows the complete summary with detailed tools below');
   const briefResponse = JSON.parse((await send('Network.getResponseBody', { requestId: briefRequests.at(-1) })).body);
-  const renderedFacts = await evaluate("[...document.querySelectorAll('.brief-entry > p:first-child')].map(p=>p.textContent)");
+  const renderedFacts = await evaluate("[...document.querySelectorAll('#brief-content .brief-entry > p:first-child')].map(p=>p.textContent)");
   check(renderedFacts.length === briefResponse.facts.length && briefResponse.facts.every(f=>renderedFacts.includes(f.text)), 'Every summary fact is displayed in full with no truncation');
   check(await evaluate("document.querySelectorAll('#brief-content details').length===0 && document.querySelectorAll('#brief-content .brief-fact').length===6 && document.querySelectorAll('#brief-content .sources a').length>0"), 'All six topics and original sources are on one page without accordions');
   check(await evaluate("parseFloat(getComputedStyle(document.body).fontSize)>=18 && parseFloat(getComputedStyle(document.querySelector('#search-submit')).fontSize)>=18"), 'Body and primary button text are at least 18px');
@@ -64,7 +93,7 @@ try {
   for (const width of [320, 390, 768]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: true });
     check(await evaluate('document.documentElement.scrollWidth<=innerWidth'), `Dashboard fits ${width}px screen`);
-    check(await evaluate("!document.querySelector('#brief').hidden && [...document.querySelectorAll('.brief-entry > p:first-child')].every(p=>p.scrollHeight<=p.clientHeight+1 && getComputedStyle(p).display!=='none')"), `Full summary stays readable without clipping at ${width}px`);
+    check(await evaluate("!document.querySelector('#brief').hidden && [...document.querySelectorAll('#brief-content .brief-entry > p:first-child')].every(p=>p.scrollHeight<=p.clientHeight+1 && getComputedStyle(p).display!=='none')"), `Full summary stays readable without clipping at ${width}px`);
     if (width === 390) await screenshot('dashboard-mobile');
   }
   await evaluate("document.querySelector('#topic-picker [data-jump=schools]').click();true");

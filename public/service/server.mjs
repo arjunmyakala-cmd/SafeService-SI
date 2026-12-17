@@ -79,6 +79,7 @@ async function brief(entry, useAI) {
   } catch { return { ...fallback, note: 'AI could not complete a valid response. Showing the source-based brief.' }; }
 }
 const files = { '/': ['index.html', 'text/html'], '/index.html': ['index.html', 'text/html'], '/main.js': ['main.js', 'text/javascript'], '/community.css': ['community.css', 'text/css'], '/simple.css': ['simple.css', 'text/css'], '/schools.js': ['schools.js', 'text/javascript'], '/map.js': ['map.js', 'text/javascript'] };
+for (const file of ['explorer.js', 'explorer-model.js', 'cities-data.js', 'map-projection.js']) files['/' + file] = [file, 'text/javascript'];
 export const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
@@ -104,6 +105,12 @@ export const server = http.createServer(async (req, res) => {
         if (limited(`search:${req.socket.remoteAddress}`, 12)) return send(res, 429, { error: 'Please wait before searching again.' });
         try { return send(res, 200, { locations: await providers.locations(query) }); } catch { return send(res, 503, { error: 'Location search is unavailable. Try a city and state in a moment.' }); }
       }
+      if (url.pathname === '/api/map-air' && req.method === 'POST') {
+        const input = await body(req);
+        if (!usStates.includes(input?.state)) return send(res, 400, { error: 'Choose a U.S. state.' });
+        try { return send(res, 200, await providers.mapAir(input.state)); }
+        catch { return send(res, 503, { error: 'Map air estimates are unavailable. Choose a city to check its sources.' }); }
+      }
       if (url.pathname === '/api/reports' && req.method === 'GET') {
         const owner = session(req, res), area = url.searchParams.get('area') || '';
         if (!/^-?\d{1,3}\.\d{3},-?\d{1,3}\.\d{3}$/.test(area)) return send(res, 400, { error: 'Choose an area first.' });
@@ -126,7 +133,7 @@ export const server = http.createServer(async (req, res) => {
         const entry = [...bundles.entries()].find(([key, entry]) => key.startsWith(owner + ':') && entry.id === input.reportId && Date.now() - entry.at < 1800000)?.[1];
         if (!entry) return send(res, 404, { error: 'Refresh the community data before creating a brief.' });
         if (input.ai === true && input.consent !== true) return send(res, 400, { error: 'Permission is required to send public source facts to Gemini.' });
-        if (limited(`brief:${owner}`, 3)) return send(res, 429, { error: 'Please wait a minute before requesting another brief.' });
+        if (limited(`brief:${owner}:${input.ai === true ? 'ai' : 'source'}`, input.ai === true ? 3 : 30)) return send(res, 429, { error: 'Please wait a minute before requesting another brief.' });
         return send(res, 200, await brief(entry, input.ai === true));
       }
       if (req.method === 'POST' && ['/api/community', '/api/air', '/api/places', '/api/news', '/api/reports'].includes(url.pathname)) {

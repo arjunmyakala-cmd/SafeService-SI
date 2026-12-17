@@ -1,5 +1,6 @@
 import { createMap } from './map.js';
 import { filterSchools } from './schools.js';
+import { createExplorer } from './explorer.js';
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
@@ -22,6 +23,14 @@ const state = { location: null, searchState: '', view: 'overview', schoolLimit: 
 const saved = storage.read('ss-communities-v2', []);
 if (state.prefs.save && Array.isArray(saved)) state.saved = saved.filter(p => p && typeof p.name === 'string' && finite(p.latitude) && finite(p.longitude) && p.country === 'US').slice(0, 20);
 const map = createMap($('#community-map'));
+const explorer = createExplorer({
+  root: $('#explore-section'), nationalMap: $('#us-state-map'),
+  onCity: place => { const task = loadCommunity(place, { view: 'explore' }); $('#geo-city-summary').scrollIntoView({ behavior: 'smooth', block: 'start' }); return task; },
+  onDashboard: () => { location.hash = 'overview'; navigate('overview'); },
+  onSearch: (selectedState, query) => { navigate('home'); location.hash = 'home'; selectSearchState(selectedState, false); $('#location-input').value = query; $('#location-input').focus(); },
+  requestAir: selectedState => api('/api/map-air', { method: 'POST', data: { state: selectedState } })
+});
+function syncExplorer(failed = false) { explorer.update({ location: state.location, report: state.report, air: state.air, places: state.places, news: state.news, brief: state.brief, failed }); }
 let toastTimer, timer;
 function toast(text) { $('#toast').textContent = text; $('#toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').hidden = true, 4500); }
 async function api(path, { method = 'GET', data, signal } = {}) {
@@ -32,9 +41,18 @@ async function api(path, { method = 'GET', data, signal } = {}) {
 }
 function openSettings() { $('#save-consent').checked = state.prefs.save; $('#auto-refresh').checked = state.prefs.auto; $('#map-consent').checked = state.mapAllowed; $('#settings-dialog').showModal(); }
 function navigate(view) {
+  if (view === 'explore') {
+    state.view = view; document.body.classList.add('has-location');
+    $('.landing-layout').hidden = true; $('#dashboard').hidden = true; $('#explore-section').hidden = false;
+    $$('.nav-item[data-view]').forEach(a => { a.classList.toggle('active', a.dataset.view === 'explore'); a.toggleAttribute('aria-current', a.dataset.view === 'explore'); });
+    explorer.open(state.searchState || state.location?.state || '');
+    window.scrollTo({ top: 0 }); return;
+  }
+  $('#explore-section').hidden = true; $('.landing-layout').hidden = false;
   if (view === 'home') { state.controller?.abort(); state.generation++; state.location = null; state.pending = false; $('#dashboard').hidden = true; $('#welcome').hidden = false; $('#home-features').hidden = false; document.body.classList.remove('has-location'); $('#breadcrumb-location').textContent = 'Find your community'; $('#location-input').value = ''; $('#search-results').replaceChildren(); window.scrollTo({ top: 0 }); return; }
   $$('.nav-item[data-view]').forEach(a => { a.classList.toggle('active', a.dataset.view === view); a.toggleAttribute('aria-current', a.dataset.view === view); });
-  if (!state.location) { $('#location-input').focus(); return; }
+  if (!state.location) { navigate('home'); $('#location-input').focus(); return; }
+  $('#dashboard').hidden = false;
   const validViews = ['overview', 'safety', 'air', 'water', 'schools', 'healthcare', 'news', 'brief', 'community'];
   state.view = validViews.includes(view) ? view : 'overview';
   $('#topic-picker').hidden = state.view !== 'overview';
@@ -47,7 +65,8 @@ function navigate(view) {
   if (section?.dataset.section) { $('#dashboard').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 }
 window.addEventListener('hashchange', () => navigate(location.hash.slice(1) || 'overview'));
-$$('[data-view]').forEach(a => a.addEventListener('click', event => { if (!state.location) { event.preventDefault(); toast('Choose a community to explore this section.'); $('#location-input').focus(); } else if (location.hash === a.hash) navigate(a.dataset.view); }));
+$$('[data-view]').forEach(a => a.addEventListener('click', event => { if (!state.location && a.dataset.view !== 'explore') { event.preventDefault(); navigate('home'); toast('Choose a community to explore this section.'); $('#location-input').focus(); } else if (location.hash === a.hash) navigate(a.dataset.view); }));
+$('#open-map-explorer').addEventListener('click', () => { location.hash = 'explore'; navigate('explore'); });
 document.addEventListener('click', event => {
   const close = event.target.closest('[data-close]'); if (close) close.closest('dialog').close();
   const jump = event.target.closest('[data-jump]'); if (jump) { location.hash = jump.dataset.jump; navigate(jump.dataset.jump); }
@@ -78,12 +97,12 @@ function selectSearchState(name, focus = true) {
   $('#state-filter-label').textContent = name;
   $('#location-input').placeholder = name ? `City or ZIP code in ${name}` : 'Enter a city, ZIP code, or address';
   $('#us-map-caption').textContent = name ? `Search for a city in ${name}.` : 'Choose a state to narrow your search.';
-  $$('.us-state').forEach(shape => {
+  $$('#us-state-map .us-state').forEach(shape => {
     const selected = shape.dataset.state === name;
     shape.classList.toggle('is-selected', selected);
     shape.setAttribute('aria-pressed', String(selected));
   });
-  $$('.us-state-label').forEach(label => label.classList.toggle('is-selected', label.dataset.stateLabel === name));
+  $$('#us-state-map .us-state-label').forEach(label => label.classList.toggle('is-selected', label.dataset.stateLabel === name));
   if (focus) $('#location-input').focus({ preventScroll: true });
 }
 $('#us-state-picker').addEventListener('change', event => selectSearchState(event.target.value, false));
@@ -135,13 +154,13 @@ $('#delete-data').addEventListener('click', async () => {
     await api('/api/privacy', { method: 'DELETE' });
     for (const key of ['ss-preferences-v2', 'ss-communities-v2', 'safeservice-areas']) storage.remove(key);
     state.saved = []; state.prefs = { save: false, auto: false, map: false }; state.mapAllowed = false; state.brief = null; state.reportId = null; state.results = []; state.compare.clear();
-    setupTimer(); map.disable(); selectSearchState('', false); navigate('home'); location.hash = 'home'; $('#search-submit').disabled = false;
+    setupTimer(); map.disable(); explorer.clear(); selectSearchState('', false); navigate('home'); location.hash = 'home'; $('#search-submit').disabled = false;
     $('#report-form').reset(); $('#flag-form').reset(); $('#reports-content').replaceChildren(); $('#brief-content').replaceChildren();
     $('#save-consent').checked = $('#auto-refresh').checked = $('#map-consent').checked = false; $('#delete-status').textContent = 'Your app data was deleted. Search again to start a new session.'; toast('Your app data was deleted.');
   } catch (error) { $('#delete-status').textContent = error.message; }
   finally { $('#delete-data').disabled = false; }
 });
-async function loadCommunity(place) {
+async function loadCommunity(place, options = {}) {
   if (state.searchState && place.state !== state.searchState) selectSearchState('', false);
   state.controller?.abort(); state.controller = new AbortController(); const signal = state.controller.signal, generation = ++state.generation;
   state.location = place; state.reportId = null; state.pending = true; state.report = state.air = state.places = state.news = state.brief = null; state.compare.clear(); state.schoolLimit = 8; $('#school-level').value = 'all';
@@ -150,21 +169,22 @@ async function loadCommunity(place) {
   $('#breadcrumb-location').textContent = place.city || place.name.split(',')[0]; $('#search-results').replaceChildren(); $('#refresh').disabled = true; $('#water-type').disabled = true; $('#generate-brief').disabled = $('#ai-brief').disabled = true; $('#download-brief').disabled = true;
   $('#refresh-status').textContent = 'Loading…'; $('#brief-content').innerHTML = loading('Loading summary…'); $('#brief-updated').textContent = '';
   for (const name of ['safety', 'water', 'air', 'schools', 'healthcare', 'news']) $('#' + name + '-content').innerHTML = loading('Checking source availability…');
-  map.setData(place, []); if (state.mapAllowed) map.enable(); updateSaveButton(); location.hash = 'overview'; navigate('overview');
+  map.setData(place, []); if (state.mapAllowed) map.enable(); updateSaveButton(); location.hash = options.view || 'overview'; navigate(options.view || 'overview');
+  if (options.view === 'explore') explorer.loading(place);
   const tasks = [
     ['community', data => { state.report = data; renderSafety(); renderWater(); }],
     ['air', data => { state.air = data; renderAir(); }],
     ['places', data => { state.places = data; renderPlaces(); updatePlacesMap(); }],
     ['news', data => { state.news = data; renderNews(); }]
   ].map(async ([kind, render]) => {
-    try { const data = await api('/api/' + kind, { method: 'POST', data: { location: place, waterType: $('#water-type').value }, signal }); if (generation !== state.generation) return; state.reportId = data.reportId; render(data); return true; }
+    try { const data = await api('/api/' + kind, { method: 'POST', data: { location: place, waterType: $('#water-type').value }, signal }); if (generation !== state.generation) return; state.reportId = data.reportId; render(data); syncExplorer(); return true; }
     catch (error) { if (generation !== state.generation || error.name === 'AbortError') return; const message = empty('Source unavailable', error.message + ' No data has been substituted.'); if (kind === 'community') { $('#safety-content').innerHTML = message; $('#water-content').innerHTML = message; } else if (kind === 'places') { $('#schools-content').innerHTML = message; $('#healthcare-content').innerHTML = message; } else $('#' + kind + '-content').innerHTML = message; return false; }
   });
   loadReports(generation);
   const results = await Promise.all(tasks); if (generation !== state.generation) return;
   state.pending = false; $('#refresh').disabled = false; $('#water-type').disabled = false; $('#generate-brief').disabled = $('#ai-brief').disabled = !state.reportId;
   const count = results.filter(Boolean).length; $('#refresh-status').textContent = `${count === 4 ? '' : 'Some data unavailable · '}Updated ${stamp(new Date().toISOString())}`;
-  if (state.reportId) await makeBrief(false, generation); else $('#brief-content').innerHTML = empty('Brief unavailable', 'No source group responded. Refresh to try again.');
+  if (state.reportId) await makeBrief(false, generation); else { $('#brief-content').innerHTML = empty('Brief unavailable', 'No source group responded. Refresh to try again.'); syncExplorer(true); }
 }
 $('#refresh').addEventListener('click', () => state.location && loadCommunity(state.location));
 function renderSafety() {
@@ -254,7 +274,7 @@ async function makeBrief(ai = false, generation = state.generation) {
   $('#brief-content').innerHTML = loading(ai ? 'Asking AI to prioritize the source facts…' : 'Preparing your source-based brief…');
   try {
     const result = await api('/api/brief', { method: 'POST', data: { reportId: state.reportId, ai, consent: ai } }); if (generation !== state.generation) return;
-    state.brief = result; $('#brief-mode').textContent = result.ai ? 'AI-prioritized' : 'Source-based';
+    state.brief = result; $('#brief-mode').textContent = result.ai ? 'AI-prioritized' : 'Source-based'; syncExplorer();
     const topics = new Map();
     const icons = { Safety: 'shield', Air: 'air', Water: 'water', Schools: 'school', Healthcare: 'hospital', News: 'news' };
     for (const fact of result.facts) {
@@ -263,7 +283,7 @@ async function makeBrief(ai = false, generation = state.generation) {
     }
     $('#brief-content').innerHTML = `<div class="brief-facts">${[...topics].map(([category, facts]) => `<section class="brief-fact" data-category="${esc(category)}"><h3><span class="brief-topic-icon"><svg class="icon" aria-hidden="true"><use href="#${icons[category] || 'news'}"/></svg></span>${esc(category === 'Healthcare' ? 'Hospitals' : category)}</h3><div class="brief-entries">${facts.map(fact => `<article class="brief-entry"><p>${esc(fact.text)}</p>${sources(fact.sources)}<p class="brief-source-date">Source date: ${stamp(fact.updatedAt)}${fact.updatedAt && old(fact.updatedAt, 7) ? ' · Check age' : ''}</p></article>`).join('')}</div></section>`).join('')}</div><p class="brief-note">${esc(result.note)}</p>`;
     $('#brief-updated').textContent = `Prepared ${stamp(result.generatedAt)}`; $('#download-brief').disabled = false;
-  } catch (error) { if (generation === state.generation) $('#brief-content').innerHTML = empty('Brief unavailable', error.message); }
+  } catch (error) { if (generation === state.generation) { $('#brief-content').innerHTML = empty('Brief unavailable', error.message); syncExplorer(true); } }
   finally { if (generation === state.generation) $('#generate-brief').disabled = $('#ai-brief').disabled = false; }
 }
 $('#generate-brief').addEventListener('click', () => makeBrief(false));
@@ -281,3 +301,4 @@ $('#report-form').addEventListener('submit', async event => { event.preventDefau
 $('#reports-content').addEventListener('click', async event => { const remove = event.target.closest('[data-delete-report]'), flag = event.target.closest('[data-flag-report]'); if (remove) { remove.disabled = true; try { await api('/api/reports/' + remove.dataset.deleteReport, { method: 'DELETE' }); await loadReports(); toast('Your report was deleted.'); } catch (error) { toast(error.message); remove.disabled = false; } } else if (flag) { state.flagId = flag.dataset.flagReport; $('#flag-form').reset(); $('#flag-error').textContent = ''; $('#flag-dialog').showModal(); } });
 $('#flag-form').addEventListener('submit', async event => { event.preventDefault(); const button = $('#flag-form button'); button.disabled = true; try { await api('/api/reports/' + state.flagId + '/flag', { method: 'POST', data: { reason: $('#flag-reason').value } }); $('#flag-dialog').close(); await loadReports(); toast('Report removed from public view pending review.'); } catch (error) { $('#flag-error').textContent = error.message; } finally { button.disabled = false; } });
 api('/api/status').then(status => { if (status.version !== 2) toast('Start the updated app with public/run-app.cmd. An older server is running.'); }).catch(() => toast('The API is unavailable. Start the app with public/run-app.cmd.'));
+if (location.hash === '#explore') navigate('explore');

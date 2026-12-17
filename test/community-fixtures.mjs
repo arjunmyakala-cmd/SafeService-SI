@@ -8,7 +8,11 @@ globalThis.fetch = async (input, options) => {
   const json = data => new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } });
   if (url.hostname === 'generativelanguage.googleapis.com') return json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ factIds: ['F2', 'F3', 'F1', 'F4', 'F5', 'F6'] }) }] } }] });
   if (url.hostname === 'nominatim.openstreetmap.org') return json([{ lat: '39.9526', lon: '-75.1652', display_name: 'Philadelphia, Pennsylvania, United States', address: { city: 'Philadelphia', state: 'Pennsylvania' } }, { lat: '40.7128', lon: '-74.006', display_name: 'New York, New York, United States', address: { city: 'New York', state: 'New York' } }]);
-  if (url.hostname === 'air-quality-api.open-meteo.com') return json({ current: { time: Math.floor(Date.now() / 1000), us_aqi: 37, pm2_5: 6.1 }, hourly: { time: times, us_aqi: times.map((_, i) => 25 + i % 30), pm2_5: times.map(() => 6.1), pm10: times.map(() => 10) } });
+  if (url.hostname === 'air-quality-api.open-meteo.com') {
+    const sample = { current: { time: Math.floor(Date.now() / 1000), us_aqi: 37, pm2_5: 6.1 }, hourly: { time: times, us_aqi: times.map((_, i) => 25 + i % 30), pm2_5: times.map(() => 6.1), pm10: times.map(() => 10) } };
+    const points = url.searchParams.get('latitude')?.split(',') || [];
+    return json(points.length > 1 ? points.map(() => sample) : sample);
+  }
   if (url.hostname === 'services1.arcgis.com') return json({ features: [
     { attributes: { NCESSCH: '101', SCH_NAME: 'TEST ONLY: Example Elementary', LSTREET1: 'Test public street', LCITY: 'Philadelphia', LSTATE: 'PA', SURVYEAR: '2024-2025', SCHOOL_LEVEL: 'Elementary', GSLO: 'KG', GSHI: '05' }, geometry: { x: -75.16, y: 39.954 } },
     { attributes: { NCESSCH: '103', SCH_NAME: 'TEST ONLY: Example Middle', LCITY: 'Philadelphia', SURVYEAR: '2024-2025', SCHOOL_LEVEL: 'Middle', GSLO: '06', GSHI: '08' }, geometry: { x: -75.17, y: 39.955 } },

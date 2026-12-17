@@ -21,8 +21,9 @@ const ringPoints = ids => ids.flatMap((id, index) => {
 const states = topology.objects.states.geometries.filter(g => usStates.includes(g.properties.name));
 if (states.length !== 51) throw new Error('The map must include all 50 states and Washington, D.C.');
 let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-const labels = new Set(['California', 'Texas', 'Florida', 'New York', 'Washington', 'Colorado', 'Illinois', 'Georgia', 'Alaska', 'Hawaii']);
 const labelMarkup = [];
+const callouts = [];
+const smallStates = new Set(['Vermont', 'New Hampshire', 'Massachusetts', 'Rhode Island', 'Connecticut', 'New Jersey', 'Delaware', 'Maryland', 'District of Columbia']);
 const shapes = states.map(geometry => {
   const name = geometry.properties.name;
   const polygons = geometry.type === 'Polygon' ? [geometry.arcs] : geometry.arcs;
@@ -31,13 +32,23 @@ const shapes = states.map(geometry => {
     minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y);
   }
   const d = rings.map(points => points.map(([x, y], index) => `${index ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('') + 'Z').join('');
-  if (labels.has(name)) {
-    const largest = [...rings].sort((a, b) => b.length - a.length)[0];
+  {
+    const area = points => Math.abs(points.reduce((sum, point, i) => { const next = points[(i + 1) % points.length]; return sum + point[0] * next[1] - next[0] * point[1]; }, 0));
+    const largest = [...rings].sort((a, b) => area(b) - area(a))[0];
     const xs = largest.map(p => p[0]), ys = largest.map(p => p[1]);
-    labelMarkup.push(`<text class="us-state-label" data-state-label="${escape(name)}" x="${((Math.min(...xs) + Math.max(...xs)) / 2).toFixed(1)}" y="${((Math.min(...ys) + Math.max(...ys)) / 2).toFixed(1)}" aria-hidden="true">${stateCenters[name].abbreviation}</text>`);
+    const x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2;
+    if (smallStates.has(name)) callouts.push({ name, x, y });
+    else labelMarkup.push(`<text class="us-state-label" data-state="${escape(name)}" data-state-label="${escape(name)}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" aria-hidden="true">${stateCenters[name].abbreviation}</text>`);
   }
-  return `<path class="us-state" data-state="${escape(name)}" role="button" tabindex="0" aria-label="Search in ${escape(name)}" aria-pressed="false" d="${d}"><title>${escape(name)}</title></path>`;
+  const points = rings.flat();
+  const bounds = [Math.min(...points.map(p => p[0])), Math.min(...points.map(p => p[1])), Math.max(...points.map(p => p[0])), Math.max(...points.map(p => p[1]))].map(n => Number(n.toFixed(2)));
+  return `<path class="us-state" data-state="${escape(name)}" data-bounds="${bounds.join(',')}" role="button" tabindex="0" aria-label="Search in ${escape(name)}" aria-pressed="false" d="${d}"><title>${escape(name)}</title></path>`;
 }).join('\n');
+callouts.sort((a, b) => a.y - b.y).forEach((item, i) => {
+  const y = 140 + i * 28;
+  labelMarkup.push(`<path class="us-label-leader" d="M${item.x.toFixed(1)},${item.y.toFixed(1)}L995,${y}H1008" aria-hidden="true"/><text class="us-state-label us-state-callout" data-state="${escape(item.name)}" data-state-label="${escape(item.name)}" x="1028" y="${y}" aria-hidden="true">${stateCenters[item.name].abbreviation}</text>`);
+});
+maxX = Math.max(maxX, 1053);
 const file = new URL('../public/index.html', import.meta.url);
 let html = await readFile(file, 'utf8');
 html = html.replace(/(<svg id="us-state-map"[^>]*>)[\s\S]*?(<\/svg>)/, (_, open, close) => open.replace(/viewBox="[^"]+"/, `viewBox="${(minX - 12).toFixed(1)} ${(minY - 12).toFixed(1)} ${(maxX - minX + 24).toFixed(1)} ${(maxY - minY + 24).toFixed(1)}"`) + '\n' + shapes + '\n' + labelMarkup.join('\n') + close);

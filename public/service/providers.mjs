@@ -2,6 +2,7 @@ import { findLocations, getAreaData } from '../../data.js';
 import { parseNews } from '../../reports.js';
 import { usStates } from '../states.js';
 import { schoolDetails } from '../schools.js';
+import { citiesByState } from '../cities-data.js';
 import { areaKey, cleanText, safeURL, summarizeSeries, finite } from './domain.mjs';
 
 const cache = new Map();
@@ -52,6 +53,16 @@ export const air = location => cached(`air:${areaKey(location)}`, 900000, async 
   const query = new URLSearchParams({ latitude: location.latitude, longitude: location.longitude, current: 'us_aqi,pm2_5', hourly: 'us_aqi,pm2_5', past_days: '7', forecast_days: '3', timezone: 'GMT', timeformat: 'unixtime' });
   const data = await jsonFetch(`https://air-quality-api.open-meteo.com/v1/air-quality?${query}`);
   return { ...summarizeSeries(data), fetchedAt: new Date().toISOString(), source: { name: 'Open-Meteo / CAMS', url: 'https://open-meteo.com/en/docs/air-quality-api' } };
+});
+// A bounded multi-coordinate request, not a state-wide average or a heatmap.
+export const mapAir = state => cached(`map-air:${state}`, 900000, async () => {
+  const cities = (citiesByState[state] || []).slice(0, 12);
+  if (!cities.length) throw new Error('No mapped cities for this state');
+  const query = new URLSearchParams({ latitude: cities.map(c => c.latitude).join(','), longitude: cities.map(c => c.longitude).join(','), current: 'us_aqi,pm2_5', forecast_days: '1', timezone: 'GMT', timeformat: 'unixtime' });
+  const data = await jsonFetch(`https://air-quality-api.open-meteo.com/v1/air-quality?${query}`);
+  const rows = Array.isArray(data) ? data : [data];
+  if (rows.length !== cities.length) throw new Error('Incomplete map estimates');
+  return { state, fetchedAt: new Date().toISOString(), source: { name: 'Open-Meteo / CAMS', url: 'https://open-meteo.com/en/docs/air-quality-api' }, items: cities.map((city, i) => ({ cityId: city.id, current: summarizeSeries(rows[i]).current })), note: 'Regional model estimates at up to 12 city points. Gray means no current estimate. These are not street observations or state-wide averages.' };
 });
 function distance(location, lat, lon) {
   const rad = Math.PI / 180, dLat = (lat - location.latitude) * rad, dLon = (lon - location.longitude) * rad;

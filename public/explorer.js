@@ -249,6 +249,7 @@ export function createExplorer({ root, nationalMap, onCity, onDashboard, onSearc
   $('#geo-manual-search').addEventListener('click', () => onSearch(selectedState, $('#geo-city-search').value));
   const observer = new ResizeObserver(() => render()); observer.observe(map);
   return {
+    selectState,
     open(preferredState) { if (!selectedState && preferredState) selectState(preferredState); else render(); },
     update(bundle) {
       if (!bundle.location) return;

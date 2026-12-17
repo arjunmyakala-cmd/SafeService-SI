@@ -96,7 +96,7 @@ function selectSearchState(name, focus = true) {
   $('#state-filter').hidden = !name;
   $('#state-filter-label').textContent = name;
   $('#location-input').placeholder = name ? `City or ZIP code in ${name}` : 'Enter a city, ZIP code, or address';
-  $('#us-map-caption').textContent = name ? `Search for a city in ${name}.` : 'Choose a state to narrow your search.';
+  $('#us-map-caption').textContent = name ? `Search for a city in ${name}, or click a state to open its map.` : 'Click a state to open its map.';
   $$('#us-state-map .us-state').forEach(shape => {
     const selected = shape.dataset.state === name;
     shape.classList.toggle('is-selected', selected);
@@ -107,14 +107,21 @@ function selectSearchState(name, focus = true) {
 }
 $('#us-state-picker').addEventListener('change', event => selectSearchState(event.target.value, false));
 $('#clear-state-filter').addEventListener('click', () => selectSearchState(''));
+function openTitleState(name) {
+  if (!name || !searchStates.has(name)) return;
+  selectSearchState(name, false);
+  location.hash = 'explore'; navigate('explore');
+  explorer.selectState(name);
+  $('#geo-state-picker').focus({ preventScroll: true });
+}
 $('#us-state-map').addEventListener('click', event => {
   const shape = event.target.closest('[data-state]');
-  if (shape) selectSearchState(shape.dataset.state);
+  if (shape) openTitleState(shape.dataset.state);
 });
 $('#us-state-map').addEventListener('keydown', event => {
   const shape = event.target.closest('[data-state]');
   if (shape && ['Enter', ' '].includes(event.key)) {
-    event.preventDefault(); selectSearchState(shape.dataset.state);
+    event.preventDefault(); openTitleState(shape.dataset.state);
   }
 });
 for (const eventName of ['pointerover', 'focusin']) $('#us-state-map').addEventListener(eventName, event => {
@@ -122,7 +129,7 @@ for (const eventName of ['pointerover', 'focusin']) $('#us-state-map').addEventL
   if (shape) $('#us-map-caption').textContent = shape.dataset.state;
 });
 for (const eventName of ['pointerleave', 'focusout']) $('#us-state-map').addEventListener(eventName, () => {
-  $('#us-map-caption').textContent = state.searchState ? `Search for a city in ${state.searchState}.` : 'Choose a state to narrow your search.';
+  $('#us-map-caption').textContent = state.searchState ? `Search for a city in ${state.searchState}, or click a state to open its map.` : 'Click a state to open its map.';
 });
 $('#search-form').addEventListener('submit', async event => {
   event.preventDefault(); const query = $('#location-input').value.trim(); if (query.length < 2) return;

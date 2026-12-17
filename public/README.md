@@ -83,6 +83,8 @@ The UI refreshes data every 30 minutes only if enabled, while open and visible. 
 
 ## Map explorer
 
+Click a state or its abbreviation on the title map to open and zoom to that state in the explorer. Enter and Space work on focused state shapes. This also replaces a previously explored state. The title-page dropdown remains available for filtering a manual city search.
+
 **Back to home** is available in both the explorer and community dashboard. After choosing a state, **Load geographic detail** opts into OpenStreetMap tiles for roads, rivers, lakes, parks, built-up areas and place labels. Zoom reveals more mapped detail; use the geographic key and full OSM key link. This is a standard geographic map, not a complete inventory of every natural feature or an elevation/contour survey. Detail availability depends on map coverage and zoom. Map-area tile coordinates and the visitor's IP address go to OSM only after that explicit action. Privacy deletion resets the explorer's tile permission.
 
 State selection also checks the existing bounded air feed. Red city markers and a dated issue list identify current modeled AQI of 151 or higher, or a recently checked published utility warning with its original source. Red denotes a point with evidence, not the full affected area. Missing/stale data produces no red warning and is not an all-clear. Water notices are loaded when a city is opened; weather, wildfire, flood and other emergency-alert feeds are not connected. Public submissions and crime predictions never produce these red markers.

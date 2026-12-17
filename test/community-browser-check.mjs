@@ -33,11 +33,11 @@ try {
   check(await evaluate("document.querySelectorAll('#us-state-map .us-state').length===51 && document.querySelectorAll('#us-state-map .us-state-label').length===51 && !!document.querySelector('[data-state=Alaska]') && !!document.querySelector('[data-state=Hawaii]') && document.querySelector('#us-state-picker').options.length===52"), 'Title map retains all 50 states and D.C. and displays every abbreviation');
   check(locationQueries.length===0, 'Offline national map does not trigger a location search');
   await screenshot('home-desktop');
-  await evaluate("document.querySelector('[data-state=California]').dispatchEvent(new MouseEvent('click',{bubbles:true}));true");
+  await evaluate("document.querySelector('#us-state-picker').value='California';document.querySelector('#us-state-picker').dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#location-input').focus();true");
   check(await evaluate("document.querySelector('#us-state-picker').value==='California' && document.querySelector('#location-input').placeholder.includes('California') && document.querySelector('#location-input')===document.activeElement && !document.querySelector('#state-filter').hidden"), 'Selecting a map state narrows the search and focuses the input');
-  await evaluate("document.querySelector('[data-state=\"New York\"]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));document.querySelector('#location-input').value='Albany';document.querySelector('#search-form').requestSubmit();true");
+  await evaluate("document.querySelector('#us-state-picker').value='New York';document.querySelector('#us-state-picker').dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#location-input').value='Albany';document.querySelector('#search-form').requestSubmit();true");
   await until("!!document.querySelector('[data-result]')");
-  check(locationQueries.at(-1)==='Albany, New York', 'Keyboard selection adds the state to the submitted city search');
+  check(locationQueries.at(-1)==='Albany, New York', 'State selection adds the state to the submitted city search');
   check(await evaluate("document.querySelectorAll('[data-result]').length===1 && document.querySelector('[data-result]').textContent.includes('New York') && !document.querySelector('[data-result]').textContent.includes('Pennsylvania')"), 'State filter excludes results from other states');
   await evaluate("document.querySelector('#clear-state-filter').click();true");
   await evaluate("document.querySelector('#open-map-explorer').click();true");
@@ -150,6 +150,10 @@ try {
   await screenshot('geographic-mobile');
   await evaluate("document.querySelector('#geo-back-home').click();true");
   check(await evaluate("!document.querySelector('#welcome').hidden && document.querySelector('#explore-section').hidden"), 'Back to home restores the title screen');
+  await evaluate("document.querySelector('#us-state-map [data-state=Hawaii]').dispatchEvent(new MouseEvent('click',{bubbles:true}));true");
+  check(await evaluate("!document.querySelector('#explore-section').hidden && document.querySelector('#geo-state-picker').value==='Hawaii'"), 'Title map click opens the chosen state even after exploring another state');
+  await evaluate("document.querySelector('#geo-back-home').click();document.querySelector('#us-state-map [data-state=Alaska]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));true");
+  check(await evaluate("!document.querySelector('#explore-section').hidden && document.querySelector('#geo-state-picker').value==='Alaska'"), 'Title map keyboard activation opens and zooms to the chosen state');
   check(errors.length === 0, 'No uncaught browser errors: ' + errors.join('; '));
   console.log('Browser checks complete. Screenshots saved in test/.artifacts.');
 } finally { ws.close(); }

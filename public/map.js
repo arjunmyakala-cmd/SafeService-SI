@@ -25,6 +25,7 @@ export function createMap(container, options = {}) {
       if (x < -10 || x > width + 10 || y < -10 || y > height + 10) continue;
       const marker = document.createElementNS(NS, 'g'); marker.classList.add('map-marker'); marker.setAttribute('role', 'button'); marker.setAttribute('tabindex', '0'); marker.setAttribute('aria-label', `${place.type}: ${place.name}`);
       const circle = document.createElementNS(NS, 'circle');
+      if (options.region) { circle.classList.add('geo-city-dot'); if (place.evidenceClass) marker.classList.add(place.evidenceClass); if (place.alert) marker.classList.add('geo-major'); }
       for (const [name, value] of Object.entries({ cx: x, cy: y, r: selected?.id === place.id ? 10 : 7, fill: place.alert ? '#c92828' : place.type === 'city' ? '#547e67' : place.type === 'school' ? '#377e61' : '#c97d56', stroke: 'white', 'stroke-width': 2 })) circle.setAttribute(name, value);
       const choose = () => { if (place.type === 'city' && options.onCity) options.onCity(place.id); else { selected = place; render(); } };
       const markerTitle = document.createElementNS(NS, 'title'); markerTitle.textContent = place.name; marker.append(circle, markerTitle); marker.addEventListener('click', choose); marker.addEventListener('keydown', e => { if (['Enter', ' '].includes(e.key)) { e.preventDefault(); choose(); } }); svg.append(marker);

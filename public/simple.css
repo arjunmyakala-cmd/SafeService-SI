@@ -382,6 +382,7 @@ body:not(.has-location) footer { margin-top: 0; }
 .geo-key-items .land-built { background: #ddd; }
 .geo-key-items .geo-major { background: #c92828; }
 .geo-issue { border-left: 4px solid #c92828; margin-top: 14px; padding: 10px 14px; background: #fff4f4; }
+.geo-alerts { max-height: 420px; overflow: auto; }
 .geo-city-marker:focus-visible, .geo-facility-marker:focus-visible { outline: none; filter: drop-shadow(0 0 3px #172e1c); }
 .geo-hit-target { fill: transparent; }
 .geo-city-dot { stroke: #fff; stroke-width: 1.5; vector-effect: non-scaling-stroke; }

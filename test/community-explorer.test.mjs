@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { airBand, cityEvidence } from '../public/explorer-model.js';
+import { airBand, cityEvidence, majorIssues } from '../public/explorer-model.js';
 import { citiesByState } from '../public/cities-data.js';
 import { project } from '../public/map-projection.js';
 
@@ -27,4 +27,16 @@ test('offline city directory covers all states and cities share the map projecti
   assert.ok(Math.abs(xy[0] - philadelphia.x) < .01 && Math.abs(xy[1] - philadelphia.y) < .01);
   assert.ok(citiesByState.Alaska.every(c => Number.isFinite(c.x) && Number.isFinite(c.y)));
   assert.ok(citiesByState.Hawaii.every(c => Number.isFinite(c.x) && Number.isFinite(c.y)));
+});
+
+test('red issues require current evidence and include the actual source', () => {
+  const now = Date.now(), time = new Date(now).toISOString();
+  assert.equal(majorIssues(null, {aqi:151,time},now).length,1);
+  assert.equal(majorIssues(null, {aqi:150,time},now).length,0);
+  assert.equal(majorIssues(null, {aqi:300,time:new Date(now-4*3600000).toISOString()},now).length,0);
+  assert.equal(majorIssues(null,null,now).length,0);
+  const bundle={report:{categories:[{id:'water',drinking:{notice:{status:'warning',checkedAt:time,source:{url:'https://water.phila.gov/notice/'}}}}]}};
+  assert.equal(majorIssues(bundle,null,now)[0].url,'https://water.phila.gov/notice/');
+  bundle.report.categories[0].drinking.notice.checkedAt=new Date(now-2*86400000).toISOString();
+  assert.equal(majorIssues(bundle,null,now).length,0);
 });

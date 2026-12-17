@@ -34,7 +34,7 @@ export function majorIssues(bundle, current, now = Date.now()) {
   const water = bundle?.report?.categories?.find(c => c.id === 'water');
   if (cityEvidence('water', bundle, null, now).className === 'geo-warning') {
     const notice = water.drinking.notice;
-    issues.push({ text: 'Utility water warning listed', date: notice.checkedAt, url: notice.url || 'https://www.epa.gov/ground-water-and-drinking-water', scope: 'Check the utility notice for the affected service area.' });
+    if (notice.source?.url) issues.push({ text: 'Utility water warning listed', date: notice.checkedAt, url: notice.source.url, scope: 'Check the utility notice for the affected service area.' });
   }
   return issues;
 }

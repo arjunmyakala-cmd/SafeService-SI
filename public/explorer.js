@@ -89,7 +89,7 @@ export function createExplorer({ root, nationalMap, onCity, onDashboard, onSearc
     if (airCache.has(state) && Date.now() - Date.parse(airCache.get(state).fetchedAt) < 900000) return;
     if (airRequests.has(state)) return;
     airErrors.delete(state);
-    const task = requestAir(state).then(data => { airCache.set(state, data); }).catch(error => { airErrors.set(state, error.message); }).finally(() => { airRequests.delete(state); if (selectedState === state && layer === 'air') render(); });
+    const task = requestAir(state).then(data => { airCache.set(state, data); }).catch(error => { airErrors.set(state, error.message); }).finally(() => { airRequests.delete(state); if (selectedState === state) render(); });
     airRequests.set(state, task); render(); await task;
   }
   function cityCurrent(id) { return airCache.get(selectedState)?.items.find(item => item.cityId === id)?.current || reports.get(id)?.air?.current; }
@@ -169,13 +169,14 @@ export function createExplorer({ root, nationalMap, onCity, onDashboard, onSearc
     renderMarkers(); renderCities(); renderKey();
     const showGeography = geographicAllowed && Boolean(selectedState);
     terrain.hidden = !showGeography; map.style.display = showGeography ? 'none' : '';
+    $('#geo-zoom-in').hidden = $('#geo-zoom-out').hidden = showGeography;
     geographyButton.textContent = showGeography ? 'Show state outline' : 'Load geographic detail';
     geographyButton.disabled = !selectedState;
     const cities = (citiesByState[selectedState] || []);
     const issues = cities.flatMap(city => majorIssues(reports.get(city.id), cityCurrent(city.id)).map(issue => ({ city, ...issue })));
     alertsPanel.innerHTML = `<h3>Area issues</h3>${issues.length ? issues.map(issue => `<article class="geo-issue"><button type="button" class="text-button" data-city-id="${escape(issue.city.id)}">${escape(issue.city.name)}</button><p>${escape(issue.text)}</p><p>${escape(issue.scope)}</p><p>${safeLink(issue.url, 'Original source')} · ${date(issue.date)}</p></article>`).join('') : '<p>No significant issues identified in loaded air estimates or utility notices. Coverage is incomplete; this is not an all-clear.</p>'}<p class="meta">Red marks city points, not affected boundaries. Weather, wildfire, flood and other emergency alerts are not connected.</p>`;
     if (showGeography) {
-      const points = cities.map(city => ({ ...city, type: 'city', alert: majorIssues(reports.get(city.id), cityCurrent(city.id)).length > 0, url: 'https://www.geonames.org/' }));
+      const points = cities.map(city => ({ ...city, type: 'city', evidenceClass: cityEvidence(layer, reports.get(city.id), cityCurrent(city.id)).className, alert: majorIssues(reports.get(city.id), cityCurrent(city.id)).length > 0, url: 'https://www.geonames.org/' }));
       const facilities = activeCity && ['school', 'hospital'].includes(layer) ? (reports.get(activeCity.id)?.places?.items || []).filter(p => p.type === layer) : [];
       geographic.setRegion(cities, [...points, ...facilities], geographicState !== selectedState); geographicState = selectedState;
     }

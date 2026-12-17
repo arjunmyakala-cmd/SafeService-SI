@@ -136,6 +136,20 @@ try {
   check(await evaluate("localStorage.getItem('ss-communities-v2')===null && localStorage.getItem('ss-preferences-v2')===null && document.querySelector('#dashboard').hidden"), 'Privacy deletion clears local data and resets dashboard');
   await evaluate("document.querySelector('#settings-dialog [data-close]').click();true");
   for (const width of [320, 390, 768]) { await send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: true }); check(await evaluate('document.documentElement.scrollWidth<=innerWidth'), `Home fits ${width}px screen`); if (width === 390) await screenshot('home-mobile'); }
+  await evaluate(`window.originalFetchForTest=window.fetch;window.fetch=async(...args)=>{const response=await window.originalFetchForTest(...args);if(String(args[0]).endsWith('/api/map-air')&&response.ok){const data=await response.json();data.items.forEach(i=>i.current={time:new Date().toISOString(),aqi:185,pm25:60});return new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}})}return response};document.querySelector('#open-map-explorer').click();true`);
+  await evaluate("document.querySelector('#geo-state-picker').value='Pennsylvania';document.querySelector('#geo-state-picker').dispatchEvent(new Event('change',{bubbles:true}));true");
+  await until("!!document.querySelector('#geo-state-map .geo-major')");
+  check(await evaluate("document.querySelector('.geo-alerts').textContent.includes('AQI 185') && !!document.querySelector('.geo-alerts a[href*=open-meteo]') && document.querySelector('.geo-alerts').textContent.includes('not affected boundaries')"), 'Significant current model estimates get red markers, scope, source and date');
+  await evaluate("document.querySelector('#geo-geography').click();true");
+  await until("!!document.querySelector('.geo-terrain image')");
+  check(await evaluate("!document.querySelector('.geo-terrain').hidden && document.querySelector('.geo-geography-key').textContent.includes('Rivers / lakes') && document.querySelectorAll('.geo-terrain .map-controls button').length===7"), 'Opted-in geographic map has real tile URLs, feature key and navigation controls');
+  const tileBefore=await evaluate("document.querySelector('.geo-terrain image').getAttribute('href')");
+  await evaluate("document.querySelector('.geo-terrain [aria-label=\"Zoom in\"]').click();true");
+  check(await evaluate(`document.querySelector('.geo-terrain image').getAttribute('href')!==${JSON.stringify(tileBefore)}`), 'Geographic zoom loads a more detailed tile level');
+  for(const width of [320,390,768]) { await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:true});check(await evaluate('document.documentElement.scrollWidth<=innerWidth'),`Geographic map and red-issue list fit ${width}px`); }
+  await screenshot('geographic-mobile');
+  await evaluate("document.querySelector('#geo-back-home').click();true");
+  check(await evaluate("!document.querySelector('#welcome').hidden && document.querySelector('#explore-section').hidden"), 'Back to home restores the title screen');
   check(errors.length === 0, 'No uncaught browser errors: ' + errors.join('; '));
   console.log('Browser checks complete. Screenshots saved in test/.artifacts.');
 } finally { ws.close(); }

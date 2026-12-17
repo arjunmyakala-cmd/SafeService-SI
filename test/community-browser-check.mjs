@@ -54,7 +54,7 @@ try {
   await evaluate("document.querySelector('[data-map-layer=water]').click();true");
   check(await evaluate("document.querySelector('#geo-map-key').textContent.includes('Water information') && document.querySelector('#geo-data-status').textContent.includes('do not rate tap-water safety') && !!document.querySelector('#geo-state-map .geo-report')"), 'Water key distinguishes published information, warnings, and unknown status');
   await evaluate("document.querySelector('[data-map-layer=school]').click();true");
-  check(await evaluate("document.querySelectorAll('#geo-state-map .geo-facility-marker.geo-school').length===1"), 'School layer displays the selected city’s directory locations');
+  check(await evaluate("document.querySelectorAll('#geo-state-map .geo-facility-marker.geo-school').length===5"), 'School layer displays the selected city’s directory locations');
   await evaluate("document.querySelector('#geo-state-map .geo-facility-marker').dispatchEvent(new MouseEvent('click',{bubbles:true}));true");
   check(await evaluate("document.querySelector('.geo-place-info').textContent.includes('Example Elementary') && !!document.querySelector('.geo-place-info a')"), 'Facility marker opens dated source information');
   await evaluate("document.querySelector('[data-map-layer=hospital]').click();true");
@@ -69,7 +69,7 @@ try {
   check(await evaluate("!document.querySelector('#dashboard').hidden && !document.querySelector('#brief').hidden && document.querySelector('#explore-section').hidden"), 'Full dashboard opens for the selected map city');
   await evaluate("document.querySelector('.brand').click();true"); await until("!document.querySelector('#welcome').hidden");
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1050, deviceScaleFactor: 1, mobile: false });
-  check(await evaluate("document.querySelector('#us-state-picker').value==='' && document.querySelector('#state-filter').hidden && document.querySelectorAll('.us-state[aria-pressed=true]').length===0"), 'State selection can be cleared');
+  check(await evaluate("document.querySelector('#us-state-picker').value==='' && document.querySelector('#state-filter').hidden && document.querySelectorAll('#us-state-map .us-state[aria-pressed=true]').length===0"), 'State selection can be cleared');
   await evaluate("document.querySelector('#us-state-picker').value='Hawaii';document.querySelector('#us-state-picker').dispatchEvent(new Event('change',{bubbles:true}));true");
   check(await evaluate("document.querySelector('[data-state=Hawaii]').getAttribute('aria-pressed')==='true' && document.querySelector('#state-filter-label').textContent==='Hawaii'"), 'State dropdown provides a phone-friendly alternative to small map shapes');
   await evaluate("document.querySelector('#clear-state-filter').click();true");

@@ -47,6 +47,7 @@ export function createExplorer({ root, nationalMap, onCity, onDashboard, onSearc
   }
   function selectState(name) {
     if (name && !Object.hasOwn(citiesByState, name)) return;
+    $('#geo-map-canvas .geo-place-info')?.remove();
     selectedState = name; activeCity = null; limit = 30;
     statePicker.value = name; $('#geo-city-search').value = '';
     $('#geo-state-name').textContent = name || 'United States';
@@ -62,6 +63,7 @@ export function createExplorer({ root, nationalMap, onCity, onDashboard, onSearc
   }
   function setLayer(next) {
     if (!['cities', 'air', 'water', 'safety', 'school', 'hospital'].includes(next)) return;
+    $('#geo-map-canvas .geo-place-info')?.remove();
     layer = next;
     for (const button of root.querySelectorAll('[data-map-layer]')) button.setAttribute('aria-pressed', String(button.dataset.mapLayer === layer));
     render(); if (layer === 'air' && selectedState) loadAir(selectedState);
@@ -73,9 +75,9 @@ export function createExplorer({ root, nationalMap, onCity, onDashboard, onSearc
     const task = requestAir(state).then(data => { airCache.set(state, data); }).catch(error => { airErrors.set(state, error.message); }).finally(() => { airRequests.delete(state); if (selectedState === state && layer === 'air') render(); });
     airRequests.set(state, task); render(); await task;
   }
-  function cityCurrent(id) { return airCache.get(selectedState)?.items.find(item => item.cityId === id)?.current; }
+  function cityCurrent(id) { return airCache.get(selectedState)?.items.find(item => item.cityId === id)?.current || reports.get(id)?.air?.current; }
   function renderKey() {
-    const keys = layer === 'air' ? [['geo-aqi-good', '0–50'], ['geo-aqi-moderate', '51–100'], ['geo-aqi-sensitive', '101–150'], ['geo-aqi-unhealthy', '151–200'], ['geo-aqi-very', '201–300'], ['geo-aqi-hazardous', '301+'], ['geo-unknown', 'No current estimate']]
+    const keys = layer === 'air' ? [['geo-aqi-good', '0–50 Good'], ['geo-aqi-moderate', '51–100 Moderate'], ['geo-aqi-sensitive', '101–150 Unhealthy for sensitive groups'], ['geo-aqi-unhealthy', '151–200 Unhealthy'], ['geo-aqi-very', '201–300 Very unhealthy'], ['geo-aqi-hazardous', '301+ Hazardous'], ['geo-unknown', 'No current estimate']]
       : layer === 'water' ? [['geo-report', 'Water information'], ['geo-warning', 'Utility warning listed'], ['geo-unknown', 'Unknown / not loaded']]
       : layer === 'safety' ? [['geo-report', 'Official dataset loaded'], ['geo-unknown', 'Unavailable / not loaded']]
       : layer === 'school' ? [['geo-school', 'School directory listing'], ['geo-unknown', 'City']]
@@ -90,6 +92,10 @@ export function createExplorer({ root, nationalMap, onCity, onDashboard, onSearc
     else if (layer === 'safety') message = 'Open a city for official police data. Availability is not a safety score; gray does not mean no crime.';
     else if (layer === 'school' || layer === 'hospital') message = 'Open a city to load nearby directory locations. Records may be outdated or incomplete.';
     $('#geo-data-status').textContent = message;
+    if (layer === 'air' && airCache.get(selectedState)?.source) {
+      const source = airCache.get(selectedState).source;
+      $('#geo-data-status').insertAdjacentHTML('beforeend', ` ${safeLink(source.url, source.name)}`);
+    }
   }
   function renderMarkers() {
     map.querySelector('[data-geo-markers]')?.remove();

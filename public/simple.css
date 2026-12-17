@@ -376,7 +376,7 @@ body:not(.has-location) footer { margin-top: 0; }
 .geo-city-label { fill: #34523d; stroke: #f7faf7; stroke-width: 3px; paint-order: stroke; font-weight: 600; stroke-linejoin: round; pointer-events: none; }
 .geo-facility-letter { fill: white; font-weight: 700; pointer-events: none; }
 .geo-city-base .geo-city-dot { fill: #547e67; }
-.geo-unknown .geo-city-dot, .geo-unknown .geo-city-dot { fill: #a0aaa5; }
+.geo-unknown .geo-city-dot { fill: #a0aaa5; }
 .geo-report .geo-city-dot { fill: #4b82aa; }
 .geo-warning .geo-city-dot { fill: #d59635; }
 .geo-school .geo-city-dot { fill: #8d70b5; }

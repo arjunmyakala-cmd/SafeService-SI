@@ -81,6 +81,19 @@ SQLite lives in `test/.runtime/community.sqlite`, outside the static allowlist. 
 
 The UI refreshes data every 30 minutes only if enabled, while open and visible. There is no background scheduler, push notification, email delivery, user-account service, emergency service, or automated human moderation team.
 
+## Map explorer
+
+The title page keeps its original U.S. map and state search filter. **Open map explorer** opens a separate section, also available in navigation. Both national maps display all 50 state abbreviations plus D.C., with callouts for small states. Select a state to zoom, then choose a real city marker or city-list button to load the complete six-topic community summary on the same page. The explorer supports zoom buttons, pointer dragging, keyboard navigation, a state dropdown, city filtering, and additional city-list results.
+
+`explorer.js` handles the separate map; `explorer-model.js` describes evidence colors. `cities-data.js` contains 3,413 selected U.S. populated places from GeoNames cities15000, not every town. `map-projection.js` bundles the same Albers projection as the national outline. These files are served locally without map tiles, API keys, device location, or third-party browser requests. See `map-data-NOTICES.txt` for GeoNames CC BY 4.0 attribution and bundled projection-library licenses, and `us-map-LICENSE.txt` for the national outline.
+
+- **Air pollution:** choosing this layer requests dated Open-Meteo/CAMS estimates for up to 12 city points in the selected state. A 15-minute server cache limits requests. The key shows U.S. AQI categories; missing, invalid, future, or older-than-three-hour estimates stay gray. Selecting other cities can load their own estimates. These are regional model estimates, not statewide averages or street-level measurements.
+- **Water reports:** city markers show whether published water information or a recently checked utility warning is loaded. They do not represent measured pollution levels or certify tap-water safety. Open a city for the sources and dates. Gray means unknown or not loaded.
+- **Safety:** markers indicate connected official-data availability, not neighborhood danger. Official numeric coverage remains limited to supported agencies.
+- **Schools and hospitals:** open a city to load directory records and their actual coordinates. Select an S/H marker for its source and record date. Directory coverage, age, and school-level filters remain as documented above. Switching layers closes the previous facility popup.
+
+Generated map assets are included in `public`; deployment needs no npm build or additional runtime dependencies. Upload the changed frontend files, new map modules, notices, and `service` files together, then redeploy Render from the project root. To rebuild the assets, save us-atlas `states-albers-10m.json` as `test/.artifacts/us-states-albers.json` and GeoNames `cities15000.zip` as `test/.artifacts/cities15000.zip`, install `d3-geo@3.1.1` and `esbuild@0.25.0` in `test/.artifacts/map-build`, then run `node test/build-us-map.mjs` and `node test/build-explorer-data.mjs` from the project root. Downloads and build dependencies are development-only and are not served.
+
 ## Services, keys, permissions, and cost
 
 | Integration | Setup / access |
@@ -143,6 +156,7 @@ The HTTP-only, SameSite=Strict cookie is a random local session capability, not 
 | --- | --- |
 | `GET /api/status` | Version, credential-presence flag, update/moderation limits. |
 | `GET /api/locations?q=...` | Submitted U.S. location search. |
+| `POST /api/map-air` | `{state}` → up to 12 dated city-point air estimates, source attribution, and explicit coverage limits. |
 | `POST /api/community` | `{location,waterType}` → source report, crime comparison, owner-bound report ID. |
 | `POST /api/air`, `/api/places`, `/api/news` | `{location}` → independent source group and same owner-bound report ID. |
 | `POST /api/brief` | `{reportId,ai:false}`; AI additionally requires `ai:true,consent:true`. IDs expire after 30 minutes and are session-bound. |

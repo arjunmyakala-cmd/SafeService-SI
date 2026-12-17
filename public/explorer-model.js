@@ -24,3 +24,17 @@ export function cityEvidence(layer, bundle, current, now = Date.now()) {
   }
   return { className: 'geo-unknown', label: 'Choose a city to load its directory' };
 }
+
+// Only dated evidence can create a red marker; missing data is never all-clear.
+export function majorIssues(bundle, current, now = Date.now()) {
+  const issues = [];
+  const sample = bundle?.air?.current || current;
+  const air = airBand(sample, now);
+  if (air.value >= 151) issues.push({ text: `Air model estimate: AQI ${air.value} (${air.label})`, date: sample.time, url: 'https://open-meteo.com/en/docs/air-quality-api', scope: 'Regional model estimate at this city point; not a measured affected boundary.' });
+  const water = bundle?.report?.categories?.find(c => c.id === 'water');
+  if (cityEvidence('water', bundle, null, now).className === 'geo-warning') {
+    const notice = water.drinking.notice;
+    issues.push({ text: 'Utility water warning listed', date: notice.checkedAt, url: notice.url || 'https://www.epa.gov/ground-water-and-drinking-water', scope: 'Check the utility notice for the affected service area.' });
+  }
+  return issues;
+}

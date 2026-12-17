@@ -1,6 +1,7 @@
 import { citiesByState, citySource } from './cities-data.js';
 import { project } from './map-projection.js';
-import { cityEvidence } from './explorer-model.js';
+import { cityEvidence, majorIssues } from './explorer-model.js';
+import { createMap } from './map.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -21,6 +22,22 @@ export function createExplorer({ root, nationalMap, onCity, onDashboard, onSearc
   map.removeAttribute('aria-labelledby'); map.removeAttribute('aria-describedby'); map.setAttribute('tabindex', '0');
   for (const shape of map.querySelectorAll('.us-state')) shape.setAttribute('aria-label', `Zoom to ${shape.dataset.state}`);
   $('#geo-map-canvas').append(map);
+  const terrain = document.createElement('div'); terrain.className = 'geo-terrain'; terrain.hidden = true;
+  $('#geo-map-canvas').append(terrain);
+  const geographic = createMap(terrain, { onCity: id => chooseCity(id), region: true });
+  let geographicAllowed = false, geographicState = '';
+  const geographyButton = document.createElement('button'); geographyButton.type = 'button'; geographyButton.className = 'button secondary'; geographyButton.id = 'geo-geography'; geographyButton.textContent = 'Load geographic detail';
+  $('#geo-map-canvas').before(geographyButton);
+  const geographyKey = document.createElement('div'); geographyKey.className = 'geo-geography-key';
+  geographyKey.innerHTML = '<strong>Geographic key</strong><div class="geo-key-items"><span><i class="land-water"></i>Rivers / lakes</span><span><i class="land-green"></i>Woods / parks</span><span><i class="land-road"></i>Roads</span><span><i class="land-built"></i>Built-up areas</span><span><i class="geo-major"></i>Significant issue at city point</span></div><p>Zoom for more features and labels. Mapped detail varies by area. <a href="https://www.openstreetmap.org/key" target="_blank" rel="noopener noreferrer">Full map key</a></p><p>Loading detail sends the viewed map area and your IP address to OpenStreetMap.</p>';
+  $('#geo-map-key').after(geographyKey);
+  const alertsPanel = document.createElement('section'); alertsPanel.className = 'geo-alerts'; alertsPanel.setAttribute('aria-live', 'polite'); geographyKey.after(alertsPanel);
+  geographyButton.addEventListener('click', () => {
+    if (!selectedState) { $('#geo-data-status').textContent = 'Choose a state first.'; return; }
+    geographicAllowed = !geographicAllowed;
+    if (geographicAllowed) geographic.enable();
+    render();
+  });
   const initialView = map.getAttribute('viewBox').split(/\s+/).map(Number);
   let view = [...initialView], selectedState = '', activeCity = null, layer = 'cities', limit = 30, dragging = null, moved = false;
   const reports = new Map(), airCache = new Map(), airRequests = new Map(), airErrors = new Map();
@@ -59,7 +76,7 @@ export function createExplorer({ root, nationalMap, onCity, onDashboard, onSearc
     const shape = [...map.querySelectorAll('.us-state')].find(p => p.dataset.state === name);
     if (shape) fit(shape.dataset.bounds.split(',').map(Number)); else view = [...initialView];
     $('#geo-city-summary').innerHTML = '<h2>Choose a city</h2><p>Select a city marker or a city name to see its community summary.</p>';
-    render(); if (layer === 'air' && name) loadAir(name);
+    render(); if (name) loadAir(name);
   }
   function setLayer(next) {
     if (!['cities', 'air', 'water', 'safety', 'school', 'hospital'].includes(next)) return;
@@ -110,10 +127,12 @@ export function createExplorer({ root, nationalMap, onCity, onDashboard, onSearc
       if (city.x < view[0] || city.x > view[0] + view[2] || city.y < view[1] || city.y > view[1] + view[3]) continue;
       const evidence = cityEvidence(layer, reports.get(city.id), cityCurrent(city.id));
       const selected = activeCity?.id === city.id;
+      const issues = majorIssues(reports.get(city.id), cityCurrent(city.id));
       const marker = svgNode('g', { class: `geo-city-marker ${evidence.className}${selected ? ' is-current-city' : ''}`, 'data-city-id': city.id, role: 'button', tabindex: '0', 'aria-label': `${city.name}: ${evidence.label}${evidence.value !== undefined && evidence.value !== null ? `, AQI ${evidence.value}` : ''}. Open community summary.` });
       marker.append(svgNode('circle', { cx: city.x, cy: city.y, r: 12 * unit, class: 'geo-hit-target' }));
       if (selected) marker.append(svgNode('circle', { cx: city.x, cy: city.y, r: 9 * unit, class: 'geo-selection-ring' }));
       marker.append(svgNode('circle', { cx: city.x, cy: city.y, r: (selected ? 5.5 : 4.5) * unit, class: 'geo-city-dot' }));
+      if (issues.length) { marker.classList.add('geo-major'); marker.setAttribute('aria-label', `${city.name}: ${issues.map(i => i.text).join('; ')}. Open summary.`); }
       marker.append(svgNode('title', {}, `${city.name} · ${evidence.label}${evidence.value !== undefined && evidence.value !== null ? ` · AQI ${evidence.value}` : ''}`));
       if (labelIds.has(city.id)) {
         const right = city.x > view[0] + view[2] * .75;
@@ -148,6 +167,18 @@ export function createExplorer({ root, nationalMap, onCity, onDashboard, onSearc
     map.setAttribute('viewBox', view.join(' '));
     for (const label of map.querySelectorAll('.us-state-label, .us-label-leader')) label.toggleAttribute('hidden', Boolean(selectedState));
     renderMarkers(); renderCities(); renderKey();
+    const showGeography = geographicAllowed && Boolean(selectedState);
+    terrain.hidden = !showGeography; map.style.display = showGeography ? 'none' : '';
+    geographyButton.textContent = showGeography ? 'Show state outline' : 'Load geographic detail';
+    geographyButton.disabled = !selectedState;
+    const cities = (citiesByState[selectedState] || []);
+    const issues = cities.flatMap(city => majorIssues(reports.get(city.id), cityCurrent(city.id)).map(issue => ({ city, ...issue })));
+    alertsPanel.innerHTML = `<h3>Area issues</h3>${issues.length ? issues.map(issue => `<article class="geo-issue"><button type="button" class="text-button" data-city-id="${escape(issue.city.id)}">${escape(issue.city.name)}</button><p>${escape(issue.text)}</p><p>${escape(issue.scope)}</p><p>${safeLink(issue.url, 'Original source')} · ${date(issue.date)}</p></article>`).join('') : '<p>No significant issues identified in loaded air estimates or utility notices. Coverage is incomplete; this is not an all-clear.</p>'}<p class="meta">Red marks city points, not affected boundaries. Weather, wildfire, flood and other emergency alerts are not connected.</p>`;
+    if (showGeography) {
+      const points = cities.map(city => ({ ...city, type: 'city', alert: majorIssues(reports.get(city.id), cityCurrent(city.id)).length > 0, url: 'https://www.geonames.org/' }));
+      const facilities = activeCity && ['school', 'hospital'].includes(layer) ? (reports.get(activeCity.id)?.places?.items || []).filter(p => p.type === layer) : [];
+      geographic.setRegion(cities, [...points, ...facilities], geographicState !== selectedState); geographicState = selectedState;
+    }
   }
   function renderSummary() {
     if (!activeCity) return;
@@ -230,7 +261,7 @@ export function createExplorer({ root, nationalMap, onCity, onDashboard, onSearc
       if (selectedState !== location.state) selectState(location.state);
       activeCity = { ...city, state: location.state }; render(); renderSummary();
     },
-    clear() { reports.clear(); airCache.clear(); airErrors.clear(); setLayer('cities'); selectState(''); },
+    clear() { reports.clear(); airCache.clear(); airErrors.clear(); geographicAllowed = false; geographicState = ''; geographic.disable(); setLayer('cities'); selectState(''); },
     source: citySource
   };
 }

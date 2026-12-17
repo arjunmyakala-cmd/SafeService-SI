@@ -18,7 +18,7 @@ const storage = {
   remove(key) { try { localStorage.removeItem(key); } catch {} }
 };
 const rawPrefs = storage.read('ss-preferences-v2', {});
-const state = { location: null, view: 'overview', schoolLimit: 8, results: [], generation: 0, controller: null, pending: false, reportId: null, report: null, air: null, places: null, news: null, brief: null, status: {}, compare: new Set(), mapAllowed: rawPrefs.map === true, prefs: { save: rawPrefs.save === true, auto: rawPrefs.auto === true, map: rawPrefs.map === true }, saved: [], flagId: null };
+const state = { location: null, searchState: '', view: 'overview', schoolLimit: 8, results: [], generation: 0, controller: null, pending: false, reportId: null, report: null, air: null, places: null, news: null, brief: null, status: {}, compare: new Set(), mapAllowed: rawPrefs.map === true, prefs: { save: rawPrefs.save === true, auto: rawPrefs.auto === true, map: rawPrefs.map === true }, saved: [], flagId: null };
 const saved = storage.read('ss-communities-v2', []);
 if (state.prefs.save && Array.isArray(saved)) state.saved = saved.filter(p => p && typeof p.name === 'string' && finite(p.latitude) && finite(p.longitude) && p.country === 'US').slice(0, 20);
 const map = createMap($('#community-map'));
@@ -38,7 +38,7 @@ function navigate(view) {
   const validViews = ['overview', 'safety', 'air', 'water', 'schools', 'healthcare', 'news', 'brief', 'community'];
   state.view = validViews.includes(view) ? view : 'overview';
   $('#topic-picker').hidden = state.view !== 'overview';
-  $$('[data-section]').forEach(section => section.hidden = section.dataset.section !== state.view);
+  $$('[data-section]').forEach(section => section.hidden = section.dataset.section !== state.view && !(state.view === 'overview' && section.dataset.section === 'brief'));
   $('#map-section').hidden = !['schools', 'healthcare'].includes(state.view);
   $('#back-overview').hidden = state.view === 'overview';
   updatePlacesMap();
@@ -66,12 +66,52 @@ $('#settings-form').addEventListener('submit', event => {
 function setupTimer() { clearInterval(timer); if (state.prefs.auto) timer = setInterval(() => { if (state.location && !state.pending && document.visibilityState === 'visible') loadCommunity(state.location); }, 30 * 60000); }
 setupTimer();
 let searchGeneration = 0;
+const searchStates = new Set([...$('#us-state-picker').options].map(option => option.value));
+function selectSearchState(name, focus = true) {
+  if (!searchStates.has(name)) return;
+  state.searchState = name;
+  searchGeneration++;
+  $('#search-submit').disabled = false;
+  $('#search-results').replaceChildren();
+  $('#us-state-picker').value = name;
+  $('#state-filter').hidden = !name;
+  $('#state-filter-label').textContent = name;
+  $('#location-input').placeholder = name ? `City or ZIP code in ${name}` : 'Enter a city, ZIP code, or address';
+  $('#us-map-caption').textContent = name ? `Search for a city in ${name}.` : 'Choose a state to narrow your search.';
+  $$('.us-state').forEach(shape => {
+    const selected = shape.dataset.state === name;
+    shape.classList.toggle('is-selected', selected);
+    shape.setAttribute('aria-pressed', String(selected));
+  });
+  $$('.us-state-label').forEach(label => label.classList.toggle('is-selected', label.dataset.stateLabel === name));
+  if (focus) $('#location-input').focus({ preventScroll: true });
+}
+$('#us-state-picker').addEventListener('change', event => selectSearchState(event.target.value, false));
+$('#clear-state-filter').addEventListener('click', () => selectSearchState(''));
+$('#us-state-map').addEventListener('click', event => {
+  const shape = event.target.closest('[data-state]');
+  if (shape) selectSearchState(shape.dataset.state);
+});
+$('#us-state-map').addEventListener('keydown', event => {
+  const shape = event.target.closest('[data-state]');
+  if (shape && ['Enter', ' '].includes(event.key)) {
+    event.preventDefault(); selectSearchState(shape.dataset.state);
+  }
+});
+for (const eventName of ['pointerover', 'focusin']) $('#us-state-map').addEventListener(eventName, event => {
+  const shape = event.target.closest('[data-state]');
+  if (shape) $('#us-map-caption').textContent = shape.dataset.state;
+});
+for (const eventName of ['pointerleave', 'focusout']) $('#us-state-map').addEventListener(eventName, () => {
+  $('#us-map-caption').textContent = state.searchState ? `Search for a city in ${state.searchState}.` : 'Choose a state to narrow your search.';
+});
 $('#search-form').addEventListener('submit', async event => {
   event.preventDefault(); const query = $('#location-input').value.trim(); if (query.length < 2) return;
+  const searchQuery = state.searchState && !query.toLowerCase().includes(state.searchState.toLowerCase()) ? `${query}, ${state.searchState}` : query;
   const generation = ++searchGeneration; $('#search-submit').disabled = true; $('#search-results').innerHTML = loading('Finding matching U.S. places…');
   try {
-    const result = await api('/api/locations?q=' + encodeURIComponent(query)); if (generation !== searchGeneration) return;
-    state.results = result.locations || [];
+    const result = await api('/api/locations?q=' + encodeURIComponent(searchQuery)); if (generation !== searchGeneration) return;
+    state.results = (result.locations || []).filter(place => !state.searchState || place.state === state.searchState);
     $('#search-results').innerHTML = state.results.length ? `<p class="meta">Choose a place · © OpenStreetMap / GeoNames</p>${state.results.map((p, i) => `<button type="button" class="search-result" data-result="${i}"><svg class="icon"><use href="#pin"/></svg><span><strong>${esc(p.city || p.name.split(',')[0])}, ${esc(p.state)}</strong><small>${esc(p.name)}</small></span></button>`).join('')}` : empty('No matching place found', 'Try a city and state or a ZIP code. U.S. locations only.');
     $('#search-results [data-result]')?.focus();
   } catch (error) { $('#search-results').innerHTML = `<p class="error" role="alert">${esc(error.message)}</p>`; }
@@ -95,13 +135,14 @@ $('#delete-data').addEventListener('click', async () => {
     await api('/api/privacy', { method: 'DELETE' });
     for (const key of ['ss-preferences-v2', 'ss-communities-v2', 'safeservice-areas']) storage.remove(key);
     state.saved = []; state.prefs = { save: false, auto: false, map: false }; state.mapAllowed = false; state.brief = null; state.reportId = null; state.results = []; state.compare.clear();
-    setupTimer(); map.disable(); navigate('home'); location.hash = 'home'; $('#search-submit').disabled = false;
+    setupTimer(); map.disable(); selectSearchState('', false); navigate('home'); location.hash = 'home'; $('#search-submit').disabled = false;
     $('#report-form').reset(); $('#flag-form').reset(); $('#reports-content').replaceChildren(); $('#brief-content').replaceChildren();
     $('#save-consent').checked = $('#auto-refresh').checked = $('#map-consent').checked = false; $('#delete-status').textContent = 'Your app data was deleted. Search again to start a new session.'; toast('Your app data was deleted.');
   } catch (error) { $('#delete-status').textContent = error.message; }
   finally { $('#delete-data').disabled = false; }
 });
 async function loadCommunity(place) {
+  if (state.searchState && place.state !== state.searchState) selectSearchState('', false);
   state.controller?.abort(); state.controller = new AbortController(); const signal = state.controller.signal, generation = ++state.generation;
   state.location = place; state.reportId = null; state.pending = true; state.report = state.air = state.places = state.news = state.brief = null; state.compare.clear(); state.schoolLimit = 8; $('#school-level').value = 'all';
   $('#welcome').hidden = $('#home-features').hidden = true; $('#dashboard').hidden = false; document.body.classList.add('has-location');
@@ -214,7 +255,13 @@ async function makeBrief(ai = false, generation = state.generation) {
   try {
     const result = await api('/api/brief', { method: 'POST', data: { reportId: state.reportId, ai, consent: ai } }); if (generation !== state.generation) return;
     state.brief = result; $('#brief-mode').textContent = result.ai ? 'AI-prioritized' : 'Source-based';
-    $('#brief-content').innerHTML = `<div class="brief-facts">${result.facts.map(fact => { const lead = fact.text.length > 95 ? fact.text.slice(0, 95).replace(/\s+\S*$/, '') + '…' : fact.text; return `<details class="brief-fact"><summary><strong>${esc(fact.category)}</strong><span>${esc(lead)}</span></summary><p>${esc(fact.text)}</p>${sources(fact.sources)}<span class="meta">Source date: ${stamp(fact.updatedAt)}${fact.updatedAt && old(fact.updatedAt, 7) ? ' · Check age' : ''}</span></details>`; }).join('')}</div><details><summary>Summary details</summary><p class="meta">${esc(result.note)}</p></details>`;
+    const topics = new Map();
+    const icons = { Safety: 'shield', Air: 'air', Water: 'water', Schools: 'school', Healthcare: 'hospital', News: 'news' };
+    for (const fact of result.facts) {
+      if (!topics.has(fact.category)) topics.set(fact.category, []);
+      topics.get(fact.category).push(fact);
+    }
+    $('#brief-content').innerHTML = `<div class="brief-facts">${[...topics].map(([category, facts]) => `<section class="brief-fact" data-category="${esc(category)}"><h3><span class="brief-topic-icon"><svg class="icon" aria-hidden="true"><use href="#${icons[category] || 'news'}"/></svg></span>${esc(category === 'Healthcare' ? 'Hospitals' : category)}</h3><div class="brief-entries">${facts.map(fact => `<article class="brief-entry"><p>${esc(fact.text)}</p>${sources(fact.sources)}<p class="brief-source-date">Source date: ${stamp(fact.updatedAt)}${fact.updatedAt && old(fact.updatedAt, 7) ? ' · Check age' : ''}</p></article>`).join('')}</div></section>`).join('')}</div><p class="brief-note">${esc(result.note)}</p>`;
     $('#brief-updated').textContent = `Prepared ${stamp(result.generatedAt)}`; $('#download-brief').disabled = false;
   } catch (error) { if (generation === state.generation) $('#brief-content').innerHTML = empty('Brief unavailable', error.message); }
   finally { if (generation === state.generation) $('#generate-brief').disabled = $('#ai-brief').disabled = false; }

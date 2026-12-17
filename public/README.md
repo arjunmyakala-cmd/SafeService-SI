@@ -109,7 +109,9 @@ Do not put `.env` inside `public`, commit it, paste keys into chat, or add a key
 
 ## Simple navigation and larger text
 
-After selecting a place, Home shows large topic buttons. Open one section at a time and use Back to return. Body text uses a 22 px base, with larger headings and buttons. Taglines and repeated descriptions are removed. Longer explanations, addresses, and record notes stay under Details; source dates and important status labels remain available.
+The opening page includes an interactive U.S. map with all 50 states and D.C. Alaska and Hawaii appear as insets. Selecting a state on the map or dropdown narrows the next manually submitted city/ZIP search; it never treats a state as a city report or starts an automatic lookup. Clear the state chip to search nationwide again. The map is embedded SVG, so it needs no API key and sends no map-tile requests. Geometry comes from [us-atlas 3.0.1 / U.S. Census](https://github.com/topojson/us-atlas); its license is preserved in `public/us-map-LICENSE.txt`. `test/build-us-map.mjs` rebuilds the embedded paths from the documented source JSON.
+
+After selecting a place, Overview shows the complete community summary on one scrollable page. All six topics, full fact text, source links, and source dates stay expanded. Related news facts are grouped in the same topic card. Desktop uses two columns and phones use one; text is never truncated. Body text uses a 22 px base. Detailed tools and the school filters remain available below the summary and in navigation. Addresses and extra directory notes stay under Details.
 
 School filters and grade ranges come from NCES `School_Characteristics_Current/FeatureServer/1` fields `SCHOOL_LEVEL`, `GSLO`, and `GSHI`. A school name is never used to guess its level. Missing levels stay separate from Other. The map follows the selected school filter and the currently displayed results.
 

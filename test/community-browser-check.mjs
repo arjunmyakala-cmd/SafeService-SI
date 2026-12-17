@@ -6,12 +6,14 @@ const tab = tabs.find(t => t.type === 'page');
 if (!tab) throw new Error('No browser page available');
 const ws = new WebSocket(tab.webSocketDebuggerUrl);
 await new Promise(resolve => ws.addEventListener('open', resolve, { once: true }));
-let id = 0; const pending = new Map(), errors = [], tiles = [];
+let id = 0; const pending = new Map(), errors = [], tiles = [], briefRequests = [], locationQueries = [];
 ws.addEventListener('message', event => {
   const message = JSON.parse(event.data);
   if (message.id) { const item = pending.get(message.id); pending.delete(message.id); if (item) message.error ? item.reject(new Error(message.error.message)) : item.resolve(message.result); }
   if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails.exception?.description || message.params.exceptionDetails.text);
   if (message.method === 'Network.requestWillBeSent' && message.params.request.url.includes('tile.openstreetmap.org')) tiles.push(message.params.request.url);
+  if (message.method === 'Network.requestWillBeSent' && message.params.request.url.includes('/api/locations?')) locationQueries.push(new URL(message.params.request.url).searchParams.get('q'));
+  if (message.method === 'Network.responseReceived' && message.params.response.url.endsWith('/api/brief')) briefRequests.push(message.params.requestId);
 });
 const send = (method, params = {}) => new Promise((resolve, reject) => { const requestId = ++id; pending.set(requestId, { resolve, reject }); ws.send(JSON.stringify({ id: requestId, method, params })); });
 async function evaluate(expression) { const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true }); if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text); return result.result.value; }
@@ -28,7 +30,20 @@ try {
   check(await evaluate("document.title.includes('SafeService SI') && !document.querySelector('#welcome').hidden"), 'Welcoming home screen is visible');
   check(await evaluate('document.documentElement.scrollWidth<=innerWidth'), 'Desktop home has no overflow');
   check(tiles.length === 0, 'No map tiles requested before consent');
+  check(await evaluate("document.querySelectorAll('#us-state-map .us-state').length===51 && !!document.querySelector('[data-state=Alaska]') && !!document.querySelector('[data-state=Hawaii]') && document.querySelector('#us-state-picker').options.length===52"), 'Opening screen includes all 50 states and D.C., with Alaska and Hawaii');
+  check(locationQueries.length===0, 'Offline national map does not trigger a location search');
   await screenshot('home-desktop');
+  await evaluate("document.querySelector('[data-state=California]').dispatchEvent(new MouseEvent('click',{bubbles:true}));true");
+  check(await evaluate("document.querySelector('#us-state-picker').value==='California' && document.querySelector('#location-input').placeholder.includes('California') && document.querySelector('#location-input')===document.activeElement && !document.querySelector('#state-filter').hidden"), 'Selecting a map state narrows the search and focuses the input');
+  await evaluate("document.querySelector('[data-state=\"New York\"]').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));document.querySelector('#location-input').value='Albany';document.querySelector('#search-form').requestSubmit();true");
+  await until("!!document.querySelector('[data-result]')");
+  check(locationQueries.at(-1)==='Albany, New York', 'Keyboard selection adds the state to the submitted city search');
+  check(await evaluate("document.querySelectorAll('[data-result]').length===1 && document.querySelector('[data-result]').textContent.includes('New York') && !document.querySelector('[data-result]').textContent.includes('Pennsylvania')"), 'State filter excludes results from other states');
+  await evaluate("document.querySelector('#clear-state-filter').click();true");
+  check(await evaluate("document.querySelector('#us-state-picker').value==='' && document.querySelector('#state-filter').hidden && document.querySelectorAll('.us-state[aria-pressed=true]').length===0"), 'State selection can be cleared');
+  await evaluate("document.querySelector('#us-state-picker').value='Hawaii';document.querySelector('#us-state-picker').dispatchEvent(new Event('change',{bubbles:true}));true");
+  check(await evaluate("document.querySelector('[data-state=Hawaii]').getAttribute('aria-pressed')==='true' && document.querySelector('#state-filter-label').textContent==='Hawaii'"), 'State dropdown provides a phone-friendly alternative to small map shapes');
+  await evaluate("document.querySelector('#clear-state-filter').click();true");
   await evaluate("document.querySelector('#location-input').value='Philadelphia';document.querySelector('#search-form').requestSubmit();true");
   await until("!!document.querySelector('[data-result]')");
   await evaluate("document.querySelector('[data-result]').click();true");
@@ -36,7 +51,11 @@ try {
   check(await evaluate("document.querySelector('#community-name').textContent==='Philadelphia'"), 'Search selection opens community dashboard');
   check(await evaluate("document.querySelector('#safety-content').textContent.includes('police reports') && document.querySelector('#air-content').textContent.includes('37')"), 'Official counts and air estimates render');
   check(await evaluate("document.querySelectorAll('#schools-content .list-item').length===5 && document.querySelectorAll('#healthcare-content .list-item').length===1"), 'Schools and hospitals show test provider listings');
-  check(await evaluate("!document.querySelector('#topic-picker').hidden && [...document.querySelectorAll('[data-section]')].every(s=>s.hidden)"), 'Home shows simple topic buttons instead of all sections');
+  check(await evaluate("!document.querySelector('#brief').hidden && !document.querySelector('#topic-picker').hidden && [...document.querySelectorAll('[data-section]')].filter(s=>!s.hidden).every(s=>s.id==='brief')"), 'Overview shows the complete summary with detailed tools below');
+  const briefResponse = JSON.parse((await send('Network.getResponseBody', { requestId: briefRequests.at(-1) })).body);
+  const renderedFacts = await evaluate("[...document.querySelectorAll('.brief-entry > p:first-child')].map(p=>p.textContent)");
+  check(renderedFacts.length === briefResponse.facts.length && briefResponse.facts.every(f=>renderedFacts.includes(f.text)), 'Every summary fact is displayed in full with no truncation');
+  check(await evaluate("document.querySelectorAll('#brief-content details').length===0 && document.querySelectorAll('#brief-content .brief-fact').length===6 && document.querySelectorAll('#brief-content .sources a').length>0"), 'All six topics and original sources are on one page without accordions');
   check(await evaluate("parseFloat(getComputedStyle(document.body).fontSize)>=18 && parseFloat(getComputedStyle(document.querySelector('#search-submit')).fontSize)>=18"), 'Body and primary button text are at least 18px');
   check(await evaluate("document.querySelector('#news-content').textContent.includes('TEST ONLY') && document.querySelector('#water-content').textContent.includes('No active water warning listed')"), 'Water notices and news use provider responses');
   check(tiles.length === 0, 'Loading provider data does not enable map tiles');
@@ -45,6 +64,7 @@ try {
   for (const width of [320, 390, 768]) {
     await send('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: true });
     check(await evaluate('document.documentElement.scrollWidth<=innerWidth'), `Dashboard fits ${width}px screen`);
+    check(await evaluate("!document.querySelector('#brief').hidden && [...document.querySelectorAll('.brief-entry > p:first-child')].every(p=>p.scrollHeight<=p.clientHeight+1 && getComputedStyle(p).display!=='none')"), `Full summary stays readable without clipping at ${width}px`);
     if (width === 390) await screenshot('dashboard-mobile');
   }
   await evaluate("document.querySelector('#topic-picker [data-jump=schools]').click();true");
@@ -59,7 +79,7 @@ try {
     if (width === 390) await screenshot('schools-mobile');
   }
   await evaluate("document.querySelector('#back-overview').click();true");
-  check(await evaluate("!document.querySelector('#topic-picker').hidden && [...document.querySelectorAll('[data-section]')].every(s=>s.hidden)"), 'Back to topics restores the simple home screen');
+  check(await evaluate("!document.querySelector('#topic-picker').hidden && !document.querySelector('#brief').hidden && [...document.querySelectorAll('[data-section]')].filter(s=>!s.hidden).every(s=>s.id==='brief')"), 'Back restores the full community summary');
   await evaluate("document.querySelector('#topic-picker [data-jump=schools]').click();true");
   await evaluate("document.querySelector('#school-level').value='all';document.querySelector('#school-level').dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#schools-content .place-extra').open=true;document.querySelector('[data-compare]').click();true"); check(await evaluate("document.querySelector('#compare-school table').rows.length===2"), 'Place comparison renders real selected values');
   await evaluate("document.querySelector('[data-map-place]').click();true"); check(tiles.length === 0, 'Show on map still requires explicit map consent');
